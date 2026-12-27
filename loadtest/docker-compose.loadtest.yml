@@ -1,0 +1,42 @@
+# ============================================================
+#  压测专用编排（E3）：只起一个 api 实例，与生产容器完全隔离
+#
+#  为什么单独起一个实例，而不是直接压生产容器：
+#  1. 生产环境限流为 120 次/分钟/用户，压测会立刻撞 429，测不到系统真实容量；
+#  2. 压测会写库、刷日志，不应污染生产容器的指标与日志；
+#  3. 压测实例把限流阈值调高、AI 走 mock，口径明确（只测本服务开销，不含大模型耗时）。
+#
+#  用法：
+#    docker compose -f docker-compose.yml -f loadtest/docker-compose.loadtest.yml up -d api-lt
+#    压测结束后：
+#    docker compose -f docker-compose.yml -f loadtest/docker-compose.loadtest.yml stop api-lt
+# ============================================================
+
+services:
+  api-lt:
+    image: f2-mvp-api:latest
+    container_name: f2-mvp-api-lt
+    env_file:
+      - ./backend/.env
+    environment:
+      # 用 development：mock AI 与高限流阈值在 production 下会被启动校验拦截
+      APP_ENV: development
+      AUTH_MODE: jwt
+      DATABASE_URL: mysql+pymysql://recruit_app:${MYSQL_APP_PASSWORD}@${MYSQL_HOST:-host.docker.internal}:3306/recruitment?charset=utf8mb4
+      # 压测口径：AI 走 mock，排除外部大模型供应商的抖动
+      USE_MOCK_AI: "true"
+      # 限流阈值放大，避免 429 干扰容量测量
+      RATE_LIMIT_ANALYZE: "100000"
+      RATE_LIMIT_EXTRACT: "100000"
+      RATE_LIMIT_PARSE: "100000"
+      RATE_LIMIT_LOGIN: "100000"
+      # 与生产一致的 worker 数，保证基线可比
+      WEB_CONCURRENCY: "3"
+      LOG_LEVEL: WARNING
+      TZ: UTC
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # 只绑本机，压测脚本从这里发起
+      - "127.0.0.1:18000:8000"
+    restart: "no"
