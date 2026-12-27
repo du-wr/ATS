@@ -56,6 +56,34 @@
 | 项 | 说明 |
 |---|---|
 | E1 CI | 需先推到远端仓库（Gitee/GitHub/自建 GitLab）后才能配置流水线 |
-| 告警通知 | 告警规则已在 Prometheus 触发，但未接企业微信/邮件通知渠道 |
-| Sentry | 代码就位、隐私掩码已实现，因未提供 DSN 未做实测 |
+| 告警通知 | 已接入 Alertmanager + 企业微信中转，用本机模拟企业微信端点实测通过（触发/恢复两种消息都收到）；**真实群机器人 webhook 未提供**，填入根 `.env` 的 `WECOM_WEBHOOK_URL` 并重建 alert-relay 即生效（步骤见 `OPERATIONS.md` 5.5） |
+| Sentry | 已加入 `sentry-sdk==2.20.0` 并用模拟 DSN 实测：事件真实送达、手机号/邮箱被掩码；**真实 DSN 未提供**，填入 `backend\.env` 后重建 api 即生效（步骤见 `OPERATIONS.md` 5.6） |
 | 慢查询阈值持久化 | 已运行时调至 1s，重启后回退 10s；持久化需改 `my.ini` 并重启 MySQL（需管理员权限） |
+
+---
+
+## 四、告警通知与 Sentry 补充验收
+
+- 验收时间：2026-12-27 21:32 ~ 21:45（Asia/Shanghai）
+- 验收方式：企业微信与 Sentry 都用**本机模拟端点**（容器内的 HTTP 接收端）替代，
+  真实凭证尚未提供；模拟端点只用于证明代码与配置正确，不代表已对真实服务验证
+
+| # | 验收项 | 期望 | 实际 | 结论 |
+|---|---|---|---|---|
+| 20 | Prometheus 连上 Alertmanager | `activeAlertmanagers` 含 alertmanager:9093 | `{"url":"http://alertmanager:9093/api/v2/alerts"}`，dropped 为空 | 通过 |
+| 21 | 真实规则触发后进入 Alertmanager | 告警出现在 AM 且带 generatorURL | 临时自检规则（`vector(1)`）触发后 AM 收到，`generatorURL` 指向 Prometheus；验证后规则已删除 | 通过 |
+| 22 | 企业微信群消息格式 | `msgtype=markdown`，含告警名/级别/摘要/时间 | 收到 `{"msgtype": "markdown", "markdown": {"content": "..."}}`，中文与 emoji 正常 | 通过 |
+| 23 | 恢复通知 | 标题「✅ 告警已恢复」并带恢复时间 | 收到；恢复时间格式化为 `2026-12-27 13:38:01 UTC`（纳秒时间戳已兼容） | 通过 |
+| 24 | Alertmanager 配置热加载 | `POST /-/reload` 与 SIGHUP 均生效 | 两者均返回 200 / 进程不重启，日志各出现一次 "Loading configuration file" | 通过 |
+| 25 | Sentry 上报链路 | 事件送达且脱敏 | 事件送达模拟端点；`13812341234`→`138****1234`，`zhangsan@example.com`→`z***@example.com` | 通过（模拟 DSN） |
+| 26 | Sentry 未配置时的行为 | 不启用、日志说明原因、不影响接口 | 日志 `Sentry 未启用：未配置 SENTRY_DSN`，`/health` 200 | 通过 |
+| 27 | 改动后回归 | api healthy、`/health` 200、ruff 全绿 | 均符合（`docker compose ps` healthy；`ruff check` All checks passed） | 通过 |
+
+**偏差与待办**
+
+- 企业微信 webhook、Sentry DSN 均为模拟端点，**填入真实值后需各复测一次**（步骤见
+  `OPERATIONS.md` 5.5 / 5.6），当前不能声称「已在真实企业微信/Sentry 上验证」；
+- 未配置真实 webhook 时，告警只写 `f2-mvp-alert-relay` 日志、不外发。
+  这是刻意设计：返回 4xx 会让 Alertmanager 反复重试刷屏；
+- 恢复消息有固有延迟：实测告警结束到群里收到约 37 秒 ~ 2 分钟，
+  理论上限是 `group_interval`（5 分钟），属 Alertmanager 分组机制的正常表现。

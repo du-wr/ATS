@@ -21,6 +21,9 @@ alembic==1.20.1
 # Prometheus 指标采集：纯 Python，无额外系统依赖。
 # 多 worker 下用 multiprocess 模式汇总各进程计数（见 app/metrics.py）
 prometheus-client==0.21.1
+# 错误上报（可选）：只有 APP_ENV=production 且配置了 SENTRY_DSN 时才初始化。
+# FastAPI 集成在基础包内，不需要额外的 extras
+sentry-sdk==2.20.0
 # gunicorn 仅 Linux 可用（依赖 fcntl）；本地 Windows 开发跳过安装，
 # 容器/生产环境会自动安装
 gunicorn==23.0.0; sys_platform != "win32"

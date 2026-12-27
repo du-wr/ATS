@@ -19,8 +19,13 @@
 #
 #  可选监控（与前两种模式互不影响，按需启用）：
 #      docker compose --profile monitoring up -d
-#      Prometheus 面板 http://127.0.0.1:9090（仅本机），抓取 api:8000/metrics，
-#      告警规则见 ./prometheus/alerts.yml
+#      该 profile 会同时拉起三个容器：
+#        prometheus    面板 http://127.0.0.1:9090（仅本机），抓取 api:8000/metrics，
+#                      告警规则见 ./prometheus/alerts.yml
+#        alertmanager  面板 http://127.0.0.1:9093（仅本机），负责告警去重与分组，
+#                      配置见 ./prometheus/alertmanager.yml
+#        alert-relay   内部服务，把告警翻译成企业微信群机器人格式后推送
+#                      （webhook 地址在项目根 .env 的 WECOM_WEBHOOK_URL）
 # ============================================================
 
 services:
@@ -105,6 +110,53 @@ services:
       - api
     restart: unless-stopped
 
+  # ---------- Alertmanager（随 monitoring profile 一起启用）----------
+  # 面板：http://127.0.0.1:9093 （只绑定本机）
+  # 职责：告警去重、分组、抑制、静默；再把结果推给 alert-relay
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: f2-mvp-alertmanager
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      # 外部访问地址：影响告警里 {{ externalURL }} 与面板里的链接
+      - --web.external-url=http://127.0.0.1:9093
+      # 注意：Alertmanager 没有 enable-lifecycle 参数（那是 Prometheus 的），
+      # 改完配置用 SIGHUP 或 POST /-/reload 热加载即可
+    volumes:
+      - ./prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      # 去重/静默状态持久化：不挂卷的话容器一重启，
+      # 已经在 firing 的告警会被当成新告警重新推送一遍
+      - alertmanager_data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    depends_on:
+      - alert-relay
+    restart: unless-stopped
+
+  # ---------- 告警中转：Alertmanager JSON → 企业微信群机器人 markdown ----------
+  # 企业微信群机器人不接受 Alertmanager 原生 payload（errcode=40008），
+  # 所以由这个只依赖标准库的小服务做格式转换（代码见 ./alerting/relay.py）
+  alert-relay:
+    image: python:3.10-slim
+    container_name: f2-mvp-alert-relay
+    profiles: ["monitoring"]
+    command: ["python", "/relay/relay.py"]
+    environment:
+      # 企业微信群机器人 webhook，填在项目根 .env（该文件已被 .gitignore 忽略）
+      # 未配置时告警只写日志不外发，便于先把链路跑通
+      WECOM_WEBHOOK_URL: ${WECOM_WEBHOOK_URL:-}
+      # 群里显示的时间按本地时区，避免运维看 UTC 换算
+      TZ: Asia/Shanghai
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./alerting:/relay:ro
+    expose:
+      # 只在 compose 内部网络暴露，不映射到宿主机
+      - "9099"
+    restart: unless-stopped
+
   # ---------- Nginx ----------
   nginx:
     image: nginx:1.27-alpine
@@ -124,3 +176,5 @@ services:
 volumes:
   # Prometheus 指标数据：命名卷，容器重建后历史指标不丢
   prometheus_data:
+  # Alertmanager 告警去重/静默状态：重建后不会把存量告警重发一遍
+  alertmanager_data:

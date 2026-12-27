@@ -12,6 +12,8 @@
 | Nginx | `f2-mvp-nginx` | 80 / 443 | 对外唯一入口；80 跳 443，`/api/*` 反代到 api |
 | API | `f2-mvp-api` | 8000（仅容器网络） | gunicorn + 3~4 个 UvicornWorker，**不映射到宿主机** |
 | Prometheus | `f2-mvp-prometheus` | 127.0.0.1:9090 | 仅本机可访问，需 SSH 隧道 |
+| Alertmanager | `f2-mvp-alertmanager` | 127.0.0.1:9093 | 告警去重/分组/静默，仅本机 |
+| 告警中转 | `f2-mvp-alert-relay` | 9099（仅容器网络） | 把告警翻译成企业微信群机器人格式 |
 | MySQL | `f2-mvp-mysql` | 3306 | 默认不启动，仅 `--profile with-mysql` 时启用；默认连宿主 MySQL |
 
 健康探针：
@@ -148,11 +150,19 @@ cd backend
 ### 5.1 启用
 
 ```powershell
+# 一次拉起 prometheus + alertmanager + alert-relay 三个容器
 docker compose --profile monitoring up -d
-# 面板 http://127.0.0.1:9090
-# 改完规则热加载：
+# Prometheus 面板 http://127.0.0.1:9090
+# Alertmanager 面板 http://127.0.0.1:9093（看告警分组、静默、通知历史）
+# 改完抓取/告警规则热加载：
 docker kill -s HUP f2-mvp-prometheus
+# 改完 Alertmanager 路由/接收人（prometheus\alertmanager.yml）：
+# 注意 Alertmanager 不响应 SIGHUP，必须走 reload 接口
+curl.exe -s -X POST http://127.0.0.1:9093/-/reload
 ```
+
+告警通知需要一步额外配置：在项目根 `.env` 填企业微信群机器人地址（见 5.5），
+否则告警只写日志、不会外发。
 
 ### 5.2 指标口径
 
@@ -190,7 +200,97 @@ sum(rate(f2_ai_request_duration_seconds_sum[10m])) / sum(rate(f2_ai_request_dura
 | `ApiLatencyHighP95` | P95 > 3 秒，持续 10 分钟 | warning |
 | `ApiTargetDown` | 抓取失败持续 1 分钟 | critical |
 
-> 当前只做到「规则在 Prometheus 里触发」，**通知渠道（企业微信/邮件）尚未接入**。需要时在 Prometheus 旁加 Alertmanager，或直接把面板接入现有监控平台。
+> 规则触发后由 Alertmanager 负责去重、分组、静默，再经中转推送到企业微信群，见 5.5。
+
+### 5.5 告警通知（Alertmanager → 企业微信群）
+
+**链路**
+
+```
+Prometheus（alerts.yml 判定）
+  → Alertmanager（分组/去重/静默，面板 127.0.0.1:9093）
+  → alert-relay（容器内 9099，把告警 JSON 翻译成企业微信 markdown）
+  → 企业微信群机器人
+```
+
+为什么要中转：企业微信群机器人只接受 `{"msgtype":"markdown",...}`，
+直接收到 Alertmanager 原生 JSON 会返回 `errcode=40008`，
+中转服务代码见 `alerting/relay.py`（纯标准库，几十行）。
+
+**一次性配置**
+
+1. 企业微信群 → 右上角 → 群机器人 → 添加 → 复制 Webhook 地址
+   （形如 `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxxx`）
+2. 写进项目根 `.env`（该文件已被 `.gitignore` 忽略，不要提交）：
+
+```ini
+WECOM_WEBHOOK_URL=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=你的key
+```
+
+3. 重建中转容器让它读到新值：
+
+```powershell
+docker compose --profile monitoring up -d alert-relay
+docker exec f2-mvp-api python -c "import urllib.request;print(urllib.request.urlopen('http://alert-relay:9099/health').read().decode())"
+# 期望 {"status": "ok", "wecom_configured": true}
+```
+
+**分组与节奏**（`prometheus/alertmanager.yml`）
+
+| 参数 | 值 | 含义 |
+|---|---|---|
+| `group_by` | `alertname` + `component` | 同类告警合成一条，避免刷屏 |
+| `group_wait` | 30s | 聚合窗口，等一小会儿再发 |
+| `group_interval` | 5m | 同组告警变化后的发送间隔 |
+| `repeat_interval` | 4h（critical）/ 10h（warning） | 未恢复告警的重复提醒 |
+
+**注意恢复通知的延迟**：告警恢复后要等 `group_interval`（最长 5 分钟）才推送
+「✅ 告警已恢复」，这是 Alertmanager 的分组机制决定的，不是链路故障。
+
+**验证链路（不影响业务）**
+
+```powershell
+# 1) Prometheus 是否连上 Alertmanager，期望 activeAlertmanagers 里有 alertmanager:9093
+curl.exe -s http://127.0.0.1:9090/api/v1/alertmanagers
+
+# 2) 手工注入一条告警，30 秒后群里应收到消息（不改动任何规则）
+#    注：整条命令必须写在一行，PowerShell 的续行符是反引号，容易和 JSON 引号混错
+curl.exe -s -X POST -H "Content-Type: application/json" --data-binary "[{\"labels\":{\"alertname\":\"ChainTest\",\"severity\":\"warning\",\"component\":\"test\"},\"annotations\":{\"summary\":\"链路自检\"},\"startsAt\":\"2026-01-01T00:00:00Z\"}]" http://127.0.0.1:9093/api/v2/alerts
+
+# 3) 中转是否真的发出去了
+docker logs f2-mvp-alert-relay --tail 20
+```
+
+第二条命令里 `severity=warning` 的告警 10 小时后会重复提醒一次，
+测试完可以在 Alertmanager 面板上把它静默（Silence），或重启容器清空状态。
+
+### 5.6 错误上报（Sentry，可选）
+
+| 项 | 值 |
+|---|---|
+| 开关 | `backend\.env` 的 `SENTRY_DSN`（为空则不启用） |
+| 生效条件 | `SENTRY_DSN` 非空 **且** `APP_ENV=production` **且** 镜像内已装 `sentry-sdk` |
+| 采样 | `SENTRY_TRACES_SAMPLE_RATE=0.1`，只对 10% 请求做性能追踪 |
+| 隐私 | 上报前去掉 `request.data`（简历正文），并对所有字符串做手机号/邮箱掩码 |
+
+启用步骤：
+
+```powershell
+# 1. 在 backend\.env 填入 DSN（Sentry 项目 → Settings → Client Keys (DSN)）
+# 2. 重建并重启 api
+docker compose build api; docker compose up -d api
+# 3. 确认启动日志里是「Sentry 已启用」
+docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
+```
+
+启动日志会明确写出未启用的原因，便于排查「为什么 Sentry 里没有数据」：
+
+| 日志 | 含义 |
+|---|---|
+| `Sentry 未启用：未配置 SENTRY_DSN` | 没填 DSN |
+| `Sentry 未启用：仅生产环境上报（当前 APP_ENV=development）` | 本地开发不启用，属正常 |
+| `Sentry 未启用：已配置 SENTRY_DSN 但未安装 sentry-sdk` | 镜像没重建 |
+| `Sentry 已启用：traces_sample_rate=0.1，上报地址=o123.ingest.sentry.io/456` | 正常，只打印主机与项目号，不含密钥 |
 
 ---
 
@@ -204,6 +304,8 @@ sum(rate(f2_ai_request_duration_seconds_sum[10m])) / sum(rate(f2_ai_request_dura
 | Nginx 访问/错误日志 | `docker compose logs nginx` |
 | 备份日志 | `backend\logs\backup.log` |
 | Prometheus 自身 | `docker logs f2-mvp-prometheus` |
+| Alertmanager 通知失败 | `docker logs f2-mvp-alertmanager` |
+| 企业微信推送 | `docker logs f2-mvp-alert-relay`（含推送失败原因与告警内容） |
 
 ### 6.2 字段与检索
 
@@ -232,6 +334,9 @@ sum(rate(f2_ai_request_duration_seconds_sum[10m])) / sum(rate(f2_ai_request_dura
 | 页面打开但接口 401 | 是否登录过期（token 2 小时） | 重新登录；`AUTH_MODE=jwt` 下伪造 `X-User-Id` 无效 |
 | `/metrics` 404 | `METRICS_ENABLED` | 被显式关闭，改回 `true` 并重启 |
 | Prometheus 目标 down | `docker logs f2-mvp-prometheus`，`docker exec f2-mvp-api python -c "import urllib.request as u;u.urlopen('http://127.0.0.1:8000/metrics')"` | api 容器是否在跑；两者是否同一 compose 网络 |
+| 企业微信群里收不到告警 | `docker logs f2-mvp-alert-relay --tail 20` | 日志「未配置 WECOM_WEBHOOK_URL」→ 在根 `.env` 补地址后重建 alert-relay；日志「errcode=93000/45009」→ webhook key 失效或机器人已被移出群；relay 完全没请求 → 先看 Alertmanager 面板有没有告警，再查 `/api/v1/alertmanagers` 是否 active |
+| 告警恢复了但没收到通知 | Alertmanager 面板里该告警是否已 resolved | 正常现象：恢复通知受 `group_interval`（5 分钟）约束，最长等 5 分钟，见 5.5 |
+| Sentry 里没有数据 | `docker logs f2-mvp-api 2>&1 \| Select-String Sentry` | 按 5.6 的日志对照表定位：没填 DSN / 非生产环境 / 镜像没重建 |
 | 备份失败 `Access denied ... using password: YES` | `backend\logs\backup.log` | `f2app` 凭证密码失效：`mysql_config_editor set --login-path=f2app --host=127.0.0.1 --user=recruit_app --password`（需交互输入密码），脚本会自动恢复优先使用该凭证 |
 | 备份失败 `unknown variable 'login-path=xxx'` | 检查 mysqldump 参数顺序 | `--login-path` 必须在参数序列**最前面**，脚本已保证；自定义调用时注意 |
 | 中文乱码 | 库/表字符集 | 必须 `utf8mb4`：`SHOW VARIABLES LIKE 'character_set_database'`；连接串带 `?charset=utf8mb4` |
@@ -288,6 +393,8 @@ sum(rate(f2_ai_request_duration_seconds_sum[10m])) / sum(rate(f2_ai_request_dura
 | 可观测 | 日志 | 单行 JSON，含 `request_id` |
 | 可观测 | `/health` `/ready` | 200 / 200 |
 | 可观测 | `/metrics` | 200 且含 `f2_http_requests_total` |
+| 可观测 | 告警通知 | 注入测试告警后企业微信群收到 markdown 消息（见 5.5） |
+| 可观测 | Sentry | 启动日志「Sentry 已启用」，Sentry 控制台能看到事件 |
 | 备份 | 定时任务 + 手动触发 | `Last Result: 0`，日志 7 表校验通过 |
 | 备份 | 恢复演练 | 临时库行数一致 |
 | 回归 | `ruff check app tests` | All checks passed |
@@ -304,6 +411,7 @@ sum(rate(f2_ai_request_duration_seconds_sum[10m])) / sum(rate(f2_ai_request_dura
 | 建库/账号 | `backend/scripts/init_mysql.sql`、`backend/scripts/init_admin.py` |
 | 备份/恢复 | `backend/scripts/backup_mysql.ps1`、`backend/scripts/restore_mysql.ps1` |
 | 监控 | `prometheus/prometheus.yml`、`prometheus/alerts.yml` |
+| 告警通知 | `prometheus/alertmanager.yml`、`alerting/relay.py` |
 | 反代 | `nginx/nginx.conf` |
 | 压测 | `loadtest/locustfile.py`、`loadtest/run_loadtest.ps1`、`loadtest/mint_token.py` |
 | 规范 | `backend/ruff.toml` |

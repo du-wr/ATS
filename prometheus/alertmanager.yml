@@ -1,0 +1,48 @@
+# ============================================================
+#  Alertmanager 配置
+#
+#  链路：
+#    Prometheus（alerts.yml 规则触发）
+#      → Alertmanager（去重 / 分组 / 抑制 / 静默）
+#      → alert-relay（把 Alertmanager JSON 翻译成企业微信群机器人格式）
+#      → 企业微信群
+#
+#  分组策略（告警风暴的第一道闸）：
+#    group_by         同一 alertname + component 合成一条消息，避免刷屏
+#    group_wait 30s   等一小会儿，把同批告警聚合到一起再发
+#    group_interval 5m 同一组内新告警/恢复的变化节奏
+#    repeat_interval 4h 未恢复的告警每 4 小时再提醒一次，防止静音后被遗忘
+#
+#  为什么 receiver 不是企业微信地址：
+#    企业微信群机器人只接受 {"msgtype":"markdown",...}，
+#    收到 Alertmanager 原生 JSON 会返回 errcode=40008。
+#    因此统一推给同网络的 alert-relay:9099，由它做格式转换
+#    （真实 webhook 地址放在 alert-relay 的环境变量 WECOM_WEBHOOK_URL，
+#     避免密钥出现在版本库里的配置文件中）。
+# ============================================================
+
+route:
+  receiver: wecom
+  group_by: ["alertname", "component"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # warning 级别不是紧急故障，降低提醒频率到 10 小时一次
+    - matchers:
+        - 'severity="warning"'
+      receiver: wecom
+      repeat_interval: 10h
+
+receivers:
+  - name: wecom
+    webhook_configs:
+      - url: "http://alert-relay:9099/alert"
+        # 恢复通知必须发：否则群里只看到「出事」，看不到「已经好了」
+        send_resolved: true
+        # 0 表示不在 Alertmanager 侧截断条数，
+        # 条数上限由 relay 按企业微信 4096 字节自行折叠
+        max_alerts: 0
+
+# 抑制规则：暂时没有需要抑制的上下级告警，保留空列表便于后续扩展
+inhibit_rules: []

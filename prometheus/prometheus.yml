@@ -7,6 +7,10 @@
 #  2. 指标由 prometheus_client 采集；api 有多个 gunicorn worker，
 #     计数通过 PROMETHEUS_MULTIPROC_DIR 汇总后再暴露，这里拿到的是全局值。
 #  3. 告警规则在 alerts.yml，由 rule_files 加载。
+#  4. 规则触发后推给 alertmanager:9093（同 compose 网络的服务名），
+#     再由 Alertmanager 路由到 alert-relay，最终发到企业微信群。
+#  5. 验证是否连上：http://127.0.0.1:9090/api/v1/alertmanagers
+#     返回的 activeAlertmanagers 里应出现 http://alertmanager:9093/api/v2/alerts
 # ============================================================
 
 global:
@@ -18,6 +22,12 @@ global:
 
 rule_files:
   - /etc/prometheus/alerts.yml
+
+# 告警出口：规则触发后推送给 Alertmanager
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
 
 scrape_configs:
   # ---------- 后端 API ----------

@@ -1,4 +1,6 @@
 """FastAPI 主入口"""
+import logging
+
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -25,6 +27,9 @@ setup_logging(LOG_LEVEL)
 # 避免带着错误配置对外提供服务
 validate_required_env()
 
+# 启动相关日志（Sentry 是否启用会写在这里，便于运维排查「为什么没上报」）
+startup_logger = logging.getLogger("app.startup")
+
 
 def _init_sentry() -> None:
     """初始化错误上报（可选）
@@ -33,8 +38,18 @@ def _init_sentry() -> None:
     上报前做两件事防止隐私外泄：
     1. 去掉 request.data（请求体可能含简历正文）；
     2. 对所有字符串做手机号/邮箱掩码。
+
+    不满足启用条件时也会打一条 INFO 日志说明原因：
+    否则线上没上报时无法区分「没配」和「配了但依赖缺失」。
     """
-    if not SENTRY_DSN or not IS_PRODUCTION:
+    if not SENTRY_DSN:
+        startup_logger.info("Sentry 未启用：未配置 SENTRY_DSN")
+        return
+
+    if not IS_PRODUCTION:
+        startup_logger.info(
+            "Sentry 未启用：仅生产环境上报（当前 APP_ENV=%s）", APP_ENV
+        )
         return
 
     try:
@@ -42,6 +57,7 @@ def _init_sentry() -> None:
         from sentry_sdk.integrations.fastapi import FastApiIntegration
     except ImportError:
         # 未安装依赖时静默跳过，不影响主流程
+        startup_logger.warning("Sentry 未启用：已配置 SENTRY_DSN 但未安装 sentry-sdk")
         return
 
     from app.privacy import mask_pii
@@ -73,6 +89,12 @@ def _init_sentry() -> None:
         before_send=_before_send,
         # 不发送本机变量，避免把密钥带出去
         send_default_pii=False,
+    )
+    # 只打印 DSN 的主机与项目号，绝不打印完整 DSN（其中含公钥）
+    startup_logger.info(
+        "Sentry 已启用：traces_sample_rate=%s，上报地址=%s",
+        SENTRY_TRACES_SAMPLE_RATE,
+        SENTRY_DSN.split("@")[-1] if "@" in SENTRY_DSN else "自定义端点",
     )
 
 
