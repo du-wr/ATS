@@ -303,6 +303,7 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 应用日志 | `docker compose logs api`（单行 JSON，stdout） |
 | Nginx 访问/错误日志 | `docker compose logs nginx` |
 | 备份日志 | `backend\logs\backup.log` |
+| 巡检日志 | `backend\logs\db_health_check.log`（UTF-8，脚本自己写入，任务动作**不要**再写 `*>>`） |
 | Prometheus 自身 | `docker logs f2-mvp-prometheus` |
 | Alertmanager 通知失败 | `docker logs f2-mvp-alertmanager` |
 | 企业微信推送 | `docker logs f2-mvp-alert-relay`（含推送失败原因与告警内容） |
@@ -339,7 +340,7 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | Sentry 里没有数据 | `docker logs f2-mvp-api 2>&1 \| Select-String Sentry` | 按 5.6 的日志对照表定位：没填 DSN / 非生产环境 / 镜像没重建 |
 | 备份失败 `Access denied ... using password: YES` | `backend\logs\backup.log` | `f2app` 凭证密码失效：`mysql_config_editor set --login-path=f2app --host=127.0.0.1 --user=recruit_app --password`（需交互输入密码），脚本会自动恢复优先使用该凭证 |
 | 备份失败 `unknown variable 'login-path=xxx'` | 检查 mysqldump 参数顺序 | `--login-path` 必须在参数序列**最前面**，脚本已保证；自定义调用时注意 |
-| 中文乱码 | 库/表字符集 | 必须 `utf8mb4`：`SHOW VARIABLES LIKE 'character_set_database'`；连接串带 `?charset=utf8mb4` |
+| 中文乱码 | 库/表字符集 | 必须 `utf8mb4`：`SHOW VARIABLES LIKE 'character_set_database'`；连接串带 `?charset=utf8mb4`。若只有巡检日志乱码，先看任务动作是否还带 `*>>`（会写成 UTF-16），并确认用 `Get-Content -Encoding UTF8` 查看 |
 
 ---
 
@@ -385,7 +386,7 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 认证 | 无 token 访问 `/api/jobs/` | 401 |
 | 认证 | 生产环境伪造 `X-User-Id` | 401（`AUTH_MODE=jwt` 强制） |
 | 权限 | INTERVIEWER 建职位 | 403 |
-| 安全 | `/docs`、`/openapi.json` | 404（生产关闭） |
+| 安全 | `/docs`、`/openapi.json`、`/redoc` | 404（FastAPI 生产关闭 + Nginx 显式 404，不再回退成首页） |
 | 安全 | 安全响应头 | `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy` / HSTS 齐全 |
 | 安全 | 上传 20MB / 伪装扩展名 | 413 / 400 |
 | 限流 | 快速连打 analyze | 第 N+1 次 429 且带 `Retry-After` |

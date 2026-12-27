@@ -37,6 +37,9 @@
 - 容器内直连 `http://127.0.0.1:8000/docs` 确认 **404**，说明 `APP_ENV=production` 的关闭策略生效；
 - 原因：Nginx 的 SPA 回退 `try_files $uri $uri/ /index.html` 把未命中的路径交给前端；
 - 如需连前端回退也排除，可在 Nginx 增加对 `/docs`、`/openapi.json`、`/redoc` 的 404 规则（非必需，接口文档本身未暴露）。
+- **2026-12-27 已按此建议修复**：`nginx/nginx.conf` 增加 `location = /docs`、`/redoc`、`/openapi.json` 与 `^~ /docs/` 显式返回 404。
+  实测 `/docs`、`/docs/oauth2-redirect`、`/redoc`、`/openapi.json` 均为 404 且安全响应头保留；
+  `/`、`/health`、`/api/jobs/` 行为不变（200 / 200 / 401）。
 
 ### 偏差 2：限流实际触发点约为配置值 × worker 数
 
@@ -50,6 +53,12 @@
 - 原因：Windows 计划任务无控制台，PowerShell 按系统代码页解码 mysql 客户端输出；
 - 影响：数字、表名、指标值均正常，仅中文标签不可读；交互式执行脚本时中文完整；
 - 处置：需要夜间日志可读时，可在任务动作中显式设置控制台代码页，或改为把巡检结果写入 JSON/CSV。
+- **2026-12-27 已修复**：根因不只是代码页，计划任务的 `*>>` 还会把日志写成 UTF-16。
+  现改为：子进程（mysql / python）输出先落临时文件、再按 UTF-8 读回，
+  由脚本自身以 UTF-8（无 BOM）追加写 `backend\logs\db_health_check.log`，
+  任务动作去掉 `*>>`，Python 侧加 `PYTHONIOENCODING=utf-8`。
+  实测清空日志后由计划任务重跑：日志为 UTF-8、`1) 实例概况` 等中文完整、
+  任务结果 0（日志里剩余的 `?` 来自 MySQL 自身的 DIGEST_TEXT 脱敏标记，不是乱码）。
 
 ## 三、遗留项
 
