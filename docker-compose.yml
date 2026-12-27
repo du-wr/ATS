@@ -16,6 +16,11 @@
 #    1. HTTPS 证书放到 ./nginx/certs/{fullchain.pem,privkey.pem}
 #    2. 项目根目录 .env 提供 MYSQL_APP_PASSWORD（已被 .gitignore 忽略）
 #    3. backend/.env 提供 JWT_SECRET / 大模型密钥
+#
+#  可选监控（与前两种模式互不影响，按需启用）：
+#      docker compose --profile monitoring up -d
+#      Prometheus 面板 http://127.0.0.1:9090（仅本机），抓取 api:8000/metrics，
+#      告警规则见 ./prometheus/alerts.yml
 # ============================================================
 
 services:
@@ -74,6 +79,32 @@ services:
       - "8000"
     restart: unless-stopped
 
+  # ---------- Prometheus（默认不启动，用 --profile monitoring 启用）----------
+  # 启动：docker compose --profile monitoring up -d
+  # 面板：http://127.0.0.1:9090 （只绑定本机，不对外暴露）
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: f2-mvp-prometheus
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # 指标保留 15 天：够回溯一个迭代周期，又不至于把磁盘吃满
+      - --storage.tsdb.retention.time=15d
+      # 允许热加载配置：改完规则执行
+      #   docker kill -s HUP f2-mvp-prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      # 只绑 127.0.0.1：监控面板不随 443 一起对外暴露，需要时用 SSH 隧道访问
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - api
+    restart: unless-stopped
+
   # ---------- Nginx ----------
   nginx:
     image: nginx:1.27-alpine
@@ -89,3 +120,7 @@ services:
     depends_on:
       - api
     restart: unless-stopped
+
+volumes:
+  # Prometheus 指标数据：命名卷，容器重建后历史指标不丢
+  prometheus_data:
