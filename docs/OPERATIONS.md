@@ -1,0 +1,310 @@
+# 运维手册（E4）
+
+> 适用对象：负责部署、巡检、故障处理、密钥轮换的运维/后端同学。
+> 所有命令均在项目根目录 `d:\35174\Desktop\F2-MVP` 下执行，除非另行说明。
+
+---
+
+## 一、服务与端口总览
+
+| 组件 | 容器名 | 端口 | 说明 |
+|---|---|---|---|
+| Nginx | `f2-mvp-nginx` | 80 / 443 | 对外唯一入口；80 跳 443，`/api/*` 反代到 api |
+| API | `f2-mvp-api` | 8000（仅容器网络） | gunicorn + 3~4 个 UvicornWorker，**不映射到宿主机** |
+| Prometheus | `f2-mvp-prometheus` | 127.0.0.1:9090 | 仅本机可访问，需 SSH 隧道 |
+| MySQL | `f2-mvp-mysql` | 3306 | 默认不启动，仅 `--profile with-mysql` 时启用；默认连宿主 MySQL |
+
+健康探针：
+
+| 路径 | 含义 | 处置 |
+|---|---|---|
+| `/health` | 进程存活 | 失败 → 重启容器 |
+| `/ready` | 数据库可连 | 失败 → **不要重启**，先查数据库 |
+| `/metrics` | Prometheus 指标 | 404 说明 `METRICS_ENABLED=false` |
+
+---
+
+## 二、首次部署
+
+```powershell
+# 1. 准备配置（两处，均已被 .gitignore 忽略）
+#    项目根 .env               → MYSQL_APP_PASSWORD（compose 变量插值用）
+#    backend\.env              → JWT_SECRET / LLM_API_KEY / DATABASE_URL 等
+Copy-Item backend\.env.example backend\.env   # 然后按需填写
+
+# 2. 准备证书
+#    nginx\certs\fullchain.pem、nginx\certs\privkey.pem
+#    内网自签：openssl req -x509 -nodes -days 365 -newkey rsa:2048 ^
+#      -keyout nginx\certs\privkey.pem -out nginx\certs\fullchain.pem -subj "/CN=localhost"
+
+# 3. 建库与账号（宿主 MySQL 模式）
+mysql -uroot -p < backend\scripts\init_mysql.sql
+
+# 4. 构建并启动（容器启动时自动执行 alembic upgrade head）
+docker compose build api
+docker compose up -d
+
+# 5. 建管理员账号（交互式，密码不回显）
+cd backend
+.\venv\Scripts\python.exe scripts\init_admin.py
+cd ..
+
+# 6. 验收
+curl.exe -sk https://127.0.0.1/health
+curl.exe -sk https://127.0.0.1/ready
+curl.exe -sk -o NUL -w "%{http_code}`n" https://127.0.0.1/api/jobs/   # 期望 401，说明鉴权生效
+```
+
+完整容器化（MySQL 也进容器，生产推荐，可避免宿主 NAT 的连接抖动）：
+
+```powershell
+docker compose --profile with-mysql up -d --build
+```
+
+---
+
+## 三、日常运维
+
+### 3.1 启停与查看
+
+```powershell
+docker compose ps                          # 状态与健康
+docker compose logs -f --tail=100 api      # 跟踪业务日志（JSON）
+docker compose restart api                 # 重启后端（Nginx 无需重启）
+docker compose down                        # 停止并删除容器（数据卷保留）
+```
+
+### 3.2 发布新版本
+
+```powershell
+git pull
+docker compose build api
+docker compose up -d api      # 只重建 api，Nginx 保持连接不受影响
+docker compose ps             # 等 STATUS 变为 healthy
+```
+
+### 3.3 回滚
+
+单层回滚，先定位是哪一层的问题，不要整体回退。
+
+| 层 | 方式 |
+|---|---|
+| 应用 | `git checkout <上一个提交>` → `docker compose build api && docker compose up -d api`（建议正式落地时给镜像打 commit sha tag，回滚只切 tag） |
+| 数据库结构 | `cd backend && .\venv\Scripts\alembic.exe downgrade -1`（执行前必须先备份） |
+| 配置 | 恢复上一版 `backend\.env` / 根 `.env`，然后 `docker compose up -d` |
+
+### 3.4 数据库迁移
+
+```powershell
+cd backend
+.\venv\Scripts\alembic.exe current      # 当前版本
+.\venv\Scripts\alembic.exe upgrade head # 升级（容器启动也会自动执行）
+.\venv\Scripts\alembic.exe downgrade -1 # 回退一步
+```
+
+---
+
+## 四、备份与恢复
+
+### 4.1 日常备份（已自动化）
+
+| 项 | 值 |
+|---|---|
+| 脚本 | `backend\scripts\backup_mysql.ps1` |
+| 定时任务 | Windows 计划任务 `F2-MVP-MySQL-Backup`，每日 02:00（错过则开机补跑） |
+| 输出 | `backend\backups\recruitment_<时间戳>.sql`，UTF-8，`--single-transaction` 不锁表 |
+| 保留 | 7 天（`.sql` 超过保留期自动清理） |
+| 日志 | `backend\logs\backup.log` |
+| 凭证 | `mysql_config_editor` 加密凭证，优先 `f2app`（应用账号），失败自动降级 `f2root` |
+
+手动执行与核查：
+
+```powershell
+cd backend
+.\scripts\backup_mysql.ps1 -KeepDays 7
+schtasks /query /tn "F2-MVP-MySQL-Backup" /v /fo list
+Get-Content logs\backup.log -Tail 20
+```
+
+日志里 `实际使用凭证：login-path (f2app)` 为正常；若出现 `该凭证不可用，尝试下一个` 说明凭证密码失效，需重建（见 6.5）。
+
+### 4.2 恢复
+
+```powershell
+cd backend
+# 演练：导到临时库 recruitment_verify，不动生产库
+.\scripts\restore_mysql.ps1 -BackupFile backups\recruitment_20261227_200431.sql
+
+# 真正覆盖生产库（危险，必须加 -Confirm）
+.\scripts\restore_mysql.ps1 -BackupFile backups\xxx.sql -TargetDatabase recruitment -Confirm
+```
+
+脚本会建目标库 → 导入 → 逐表对比行数。**恢复演练至少每季度做一次**，否则备份等于没有。
+
+---
+
+## 五、监控与告警
+
+### 5.1 启用
+
+```powershell
+docker compose --profile monitoring up -d
+# 面板 http://127.0.0.1:9090
+# 改完规则热加载：
+docker kill -s HUP f2-mvp-prometheus
+```
+
+### 5.2 指标口径
+
+| 指标 | 类型 | 说明 |
+|---|---|---|
+| `f2_http_requests_total{method,path,status}` | Counter | path 是**路由模板**（如 `/api/candidates/{candidate_id}`），不是原始 URL |
+| `f2_http_request_duration_seconds{method,path}` | Histogram | 分位数用 `histogram_quantile()` 算 |
+| `f2_ai_requests_total{provider,result}` | Counter | `result=success/failed`，失败率分子分母都取它 |
+| `f2_ai_request_duration_seconds{provider}` | Histogram | 大模型调用耗时 |
+
+多 worker 计数通过 `PROMETHEUS_MULTIPROC_DIR`（`/tmp/prom-multiproc`）汇总，容器启动时会清空残留文件。
+
+### 5.3 常用查询
+
+```promql
+# QPS（按接口）
+sum(rate(f2_http_requests_total[1m])) by (path)
+
+# P95 延迟
+histogram_quantile(0.95, sum(rate(f2_http_request_duration_seconds_bucket[5m])) by (le, path))
+
+# AI 失败率
+sum(rate(f2_ai_requests_total{result="failed"}[10m])) / sum(rate(f2_ai_requests_total[10m]))
+
+# AI 平均耗时
+sum(rate(f2_ai_request_duration_seconds_sum[10m])) / sum(rate(f2_ai_request_duration_seconds_count[10m]))
+```
+
+### 5.4 告警规则（`prometheus/alerts.yml`）
+
+| 规则 | 阈值 | 级别 |
+|---|---|---|
+| `AiFailureRateHigh` | 10 分钟失败率 > 20%，持续 5 分钟 | critical |
+| `ApiHigh5xxRate` | 5 分钟 5xx 占比 > 5%，持续 5 分钟 | critical |
+| `ApiLatencyHighP95` | P95 > 3 秒，持续 10 分钟 | warning |
+| `ApiTargetDown` | 抓取失败持续 1 分钟 | critical |
+
+> 当前只做到「规则在 Prometheus 里触发」，**通知渠道（企业微信/邮件）尚未接入**。需要时在 Prometheus 旁加 Alertmanager，或直接把面板接入现有监控平台。
+
+---
+
+## 六、日志查询
+
+### 6.1 位置
+
+| 日志 | 位置 |
+|---|---|
+| 应用日志 | `docker compose logs api`（单行 JSON，stdout） |
+| Nginx 访问/错误日志 | `docker compose logs nginx` |
+| 备份日志 | `backend\logs\backup.log` |
+| Prometheus 自身 | `docker logs f2-mvp-prometheus` |
+
+### 6.2 字段与检索
+
+```json
+{"timestamp":"...","level":"INFO","logger":"app.access","message":"access",
+ "request_id":"5461980d8473","method":"GET","path":"/ready","user_id":null,
+ "status":200,"duration_ms":7.9}
+```
+
+- 用户报障：先要 `X-Request-Id` 响应头，再 `docker compose logs api | Select-String "5461980d8473"`
+- 查错误：`docker compose logs api | Select-String '"level": "ERROR"' | Select-Object -Last 20`
+- 查慢请求：日志里 `duration_ms` 排序；或直接看 Prometheus 的 P95 面板
+- 日志**不含**简历正文、手机号、邮箱（发送给大模型前已脱敏，导出到 Sentry 前二次掩码）
+
+---
+
+## 七、常见故障处理
+
+| 现象 | 先查 | 处置 |
+|---|---|---|
+| `/ready` 返回 503 | `docker compose logs api \| Select-String ERROR` | 数据库不可用：查宿主 MySQL 服务、`MYSQL_APP_PASSWORD`、`DATABASE_URL` 主机名；**不要重启 api**，重启无用且丢连接池 |
+| 访问 502 Bad Gateway | `docker compose ps`，`docker compose logs nginx` | api 容器未就绪或被重建中；等 healthy 后重试 |
+| 大量 500 + `Errno 101 Network is unreachable` | 是否为宿主 MySQL 模式 | Docker Desktop → 宿主 MySQL 的连接新建在高并发下易失败。改用 `--profile with-mysql` 同网络部署，或调大 `DB_POOL_SIZE` |
+| 接口返回 429 | 是否压测/脚本循环调用 | 限流按用户计算：`RATE_LIMIT_ANALYZE/EXTRACT/PARSE`；响应头 `Retry-After` 给出等待秒数。多 worker 下实际限额约为配置值 × worker 数 |
+| AI 接口返回降级结构（`ai_error` 非空） | `f2_ai_requests_total{result="failed"}`、`docker compose logs api \| Select-String AIRun` | 按顺序查：供应商限流/欠费 → `LLM_API_KEY` 是否有效 → 网络可达性 → 超时（`httpx timeout=30s`） |
+| 页面打开但接口 401 | 是否登录过期（token 2 小时） | 重新登录；`AUTH_MODE=jwt` 下伪造 `X-User-Id` 无效 |
+| `/metrics` 404 | `METRICS_ENABLED` | 被显式关闭，改回 `true` 并重启 |
+| Prometheus 目标 down | `docker logs f2-mvp-prometheus`，`docker exec f2-mvp-api python -c "import urllib.request as u;u.urlopen('http://127.0.0.1:8000/metrics')"` | api 容器是否在跑；两者是否同一 compose 网络 |
+| 备份失败 `Access denied ... using password: YES` | `backend\logs\backup.log` | `f2app` 凭证密码失效：`mysql_config_editor set --login-path=f2app --host=127.0.0.1 --user=recruit_app --password`（需交互输入密码），脚本会自动恢复优先使用该凭证 |
+| 备份失败 `unknown variable 'login-path=xxx'` | 检查 mysqldump 参数顺序 | `--login-path` 必须在参数序列**最前面**，脚本已保证；自定义调用时注意 |
+| 中文乱码 | 库/表字符集 | 必须 `utf8mb4`：`SHOW VARIABLES LIKE 'character_set_database'`；连接串带 `?charset=utf8mb4` |
+
+---
+
+## 八、密钥轮换
+
+轮换后都要重启 api 使新配置生效：`docker compose up -d api`。
+
+| 密钥 | 位置 | 轮换方式 | 影响 |
+|---|---|---|---|
+| `JWT_SECRET` | `backend\.env` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成后替换 | 所有已签发 token 立即失效，用户需重新登录 |
+| 用户密码 | 数据库 | `POST /api/auth/change-password`（需旧密码）；管理员重置用 `scripts\init_admin.py` | 单个用户 |
+| `LLM_API_KEY` | `backend\.env` | 供应商后台新建 key → 替换 → 重启 | AI 调用短暂中断 |
+| MySQL 应用密码 | 根 `.env` + `backend\.env` 的 `DATABASE_URL` + MySQL 侧 `ALTER USER` | 三处同时改，再重建 api 容器 | 改错会导致 `/ready` 503 |
+| 备份凭证 | `mysql_config_editor` | 重新 `set --login-path=f2app ...`，覆盖即可 | 无中断（脚本会降级到 `f2root`） |
+| HTTPS 证书 | `nginx\certs\` | 替换 `fullchain.pem`/`privkey.pem` 后 `docker compose restart nginx` | 公网建议接 certbot 自动续期（compose 已挂载 `./data/certbot`） |
+
+**轮换后必须验证**：登录可用、`/ready` 200、备份任务手动触发一次成功。
+
+---
+
+## 九、容量基线（实测数据）
+
+压测环境：3 worker、限流放大、AI 走 mock、隔离实例（脚本见 `loadtest/`）。
+
+| 并发 | RPS | 中位 | P95 | 失败率 |
+|---|---|---|---|---|
+| 20 | 60.7 | 17ms | 25ms | 0% |
+| 50 | 115.4 | 65ms | 330ms | 0.01% |
+| 100 | 149.1 | 280ms | 710ms | 0.40%（宿主 MySQL 连接新建失败） |
+
+结论与扩容：
+
+- 单 worker 约 **50 RPS**（100 并发口径）；50 并发是体验拐点，100 并发已达 P95 710ms 的边界；
+- 需要更高吞吐时：先把 MySQL 挪进容器网络 → 再增加 `WEB_CONCURRENCY`（受 CPU 限制）→ OCR 并发需同时限流（CPU 密集）；
+- AI 分析接口单次真实耗时约 0.5s，瓶颈在供应商侧，不建议做并发压测（会烧额度且受幂等约束）。
+
+---
+
+## 十、上线前检查清单
+
+| 类别 | 检查项 | 期望 |
+|---|---|---|
+| 认证 | 无 token 访问 `/api/jobs/` | 401 |
+| 认证 | 生产环境伪造 `X-User-Id` | 401（`AUTH_MODE=jwt` 强制） |
+| 权限 | INTERVIEWER 建职位 | 403 |
+| 安全 | `/docs`、`/openapi.json` | 404（生产关闭） |
+| 安全 | 安全响应头 | `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy` / HSTS 齐全 |
+| 安全 | 上传 20MB / 伪装扩展名 | 413 / 400 |
+| 限流 | 快速连打 analyze | 第 N+1 次 429 且带 `Retry-After` |
+| 部署 | `docker compose ps` | api healthy、nginx 运行、无重启循环 |
+| 可观测 | 日志 | 单行 JSON，含 `request_id` |
+| 可观测 | `/health` `/ready` | 200 / 200 |
+| 可观测 | `/metrics` | 200 且含 `f2_http_requests_total` |
+| 备份 | 定时任务 + 手动触发 | `Last Result: 0`，日志 7 表校验通过 |
+| 备份 | 恢复演练 | 临时库行数一致 |
+| 回归 | `ruff check app tests` | All checks passed |
+
+---
+
+## 十一、文件索引
+
+| 用途 | 路径 |
+|---|---|
+| 编排 | `docker-compose.yml`、`loadtest/docker-compose.loadtest.yml` |
+| 后端镜像 | `backend/Dockerfile`、`backend/gunicorn_conf.py`、`backend/requirements.txt` |
+| 迁移 | `backend/alembic/`、`backend/alembic.ini` |
+| 建库/账号 | `backend/scripts/init_mysql.sql`、`backend/scripts/init_admin.py` |
+| 备份/恢复 | `backend/scripts/backup_mysql.ps1`、`backend/scripts/restore_mysql.ps1` |
+| 监控 | `prometheus/prometheus.yml`、`prometheus/alerts.yml` |
+| 反代 | `nginx/nginx.conf` |
+| 压测 | `loadtest/locustfile.py`、`loadtest/run_loadtest.ps1`、`loadtest/mint_token.py` |
+| 规范 | `backend/ruff.toml` |
+| 方案 | `docs/PRODUCTION_PLAN.md` |
