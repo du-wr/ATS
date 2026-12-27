@@ -12,11 +12,11 @@ from app.config import (
     SENTRY_TRACES_SAMPLE_RATE,
     validate_required_env,
 )
-from app.database import engine, Base
+from app.database import Base, engine
 from app.logging_config import setup_logging
 from app.metrics import METRICS_ENABLED, render_metrics
 from app.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
-from app.routers import auth, jobs, candidates, screening
+from app.routers import auth, candidates, jobs, screening
 
 # 日志必须最先配置：其后所有模块的日志都会走 JSON 格式
 setup_logging(LOG_LEVEL)
@@ -142,7 +142,7 @@ def ready():
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"数据库不可用：{exc}")
+        raise HTTPException(status_code=503, detail=f"数据库不可用：{exc}") from exc
     return {"status": "ready", "env": APP_ENV, "auth_mode": AUTH_MODE}
 
 

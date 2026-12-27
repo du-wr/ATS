@@ -1,9 +1,9 @@
 """候选人管理API"""
 import asyncio
+from typing import List
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
-from typing import List
 
 from app import models, schemas
 from app.config import RATE_LIMIT_EXTRACT, RATE_LIMIT_PARSE

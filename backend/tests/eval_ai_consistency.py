@@ -29,8 +29,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.services.ai_service import analyze_candidate  # noqa: E402
 from app.routers.screening import _build_knowledge_context  # noqa: E402
+from app.services.ai_service import analyze_candidate  # noqa: E402
 
 # 标注版本：一旦开始跑 AI 就不允许修改本文件的 GOLDEN 部分
 GOLDEN_VERSION = "v1.0"

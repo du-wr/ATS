@@ -89,7 +89,7 @@ def change_password(
     try:
         validate_password_strength(req.new_password)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if req.old_password == req.new_password:
         raise HTTPException(status_code=400, detail="新密码不能与原密码相同")

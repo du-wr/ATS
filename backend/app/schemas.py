@@ -1,8 +1,8 @@
 """Pydantic 请求/响应模型（数据验证）"""
 from datetime import datetime
-from pydantic import BaseModel
-from typing import List, Optional, Literal
+from typing import List, Literal, Optional
 
+from pydantic import BaseModel
 
 # --- 通用枚举取值（用 Literal 约束，避免非法值入库）---
 UserRole = Literal["HR", "INTERVIEWER"]

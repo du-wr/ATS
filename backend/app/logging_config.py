@@ -21,8 +21,10 @@ import uuid
 from contextvars import ContextVar
 from datetime import datetime, timezone
 
-# 当前请求的上下文；非请求场景（启动、脚本）为空 dict
-request_ctx: ContextVar[dict] = ContextVar("request_ctx", default={})
+# 当前请求的上下文；非请求场景（启动、脚本）为 None
+# 不用 default={}：可变默认值会被所有协程共享，一旦有人直接改写
+# request_ctx.get() 的内容就会污染全局（ruff B039）
+request_ctx: ContextVar[dict | None] = ContextVar("request_ctx", default=None)
 
 
 def new_request_id() -> str:
@@ -42,7 +44,7 @@ class JsonFormatter(logging.Formatter):
         }
 
         # 合并请求上下文（request_id / method / path / user_id / status / duration_ms）
-        ctx = request_ctx.get()
+        ctx = request_ctx.get() or {}
         if ctx:
             payload.update(ctx)
 

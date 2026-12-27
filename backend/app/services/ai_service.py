@@ -1,10 +1,11 @@
 """AI 调用服务模块（核心AI嵌入点 + 知识库RAG增强 + 隐私保护）"""
-import os
 import json
+import os
 import re
 import time
+from typing import Any, Dict, List, Optional
+
 import httpx
-from typing import Dict, List, Any, Optional
 from dotenv import load_dotenv
 
 from app.metrics import observe_ai, provider_label

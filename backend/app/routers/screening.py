@@ -2,10 +2,10 @@
 import json
 import os
 import time
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List, Optional
 
 from app import models, schemas
 from app.config import RATE_LIMIT_ANALYZE
@@ -377,4 +377,4 @@ def submit_review(
             "FAIL",
             target_type="candidate" if candidate_id is not None else "screening_result",
         )
-        raise HTTPException(status_code=500, detail=f"人工复核失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"人工复核失败: {str(e)}") from e

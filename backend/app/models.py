@@ -1,5 +1,5 @@
 """SQLAlchemy 数据模型（对应必做项3的数据对象）"""
-from sqlalchemy import Column, Integer, String, Text, JSON, DateTime, Boolean, Float, text
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, Integer, String, Text, text
 from sqlalchemy.sql import func
 
 from app.database import Base

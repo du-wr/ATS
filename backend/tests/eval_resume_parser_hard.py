@@ -306,7 +306,7 @@ def _write_pdf_three_column(path: Path, spec: Dict[str, Any]) -> None:
         "项目经历：\n负责下单链路稳定性\n支撑大促峰值流量\n接口耗时优化",
     ]
     x_positions = [10, 75, 140]
-    for x, content in zip(x_positions, columns):
+    for x, content in zip(x_positions, columns, strict=False):
         pdf.set_xy(x, 25)
         pdf.multi_cell(60, 6, content)
     pdf.output(str(path))
@@ -347,7 +347,7 @@ def _render_image(lines: List[str], font_size: int = 24, bg: Any = "white") -> I
 def _perspective_coeffs(source, target):
     """求解透视变换系数（用于模拟手机拍摄的梯形畸变）"""
     matrix = []
-    for p1, p2 in zip(source, target):
+    for p1, p2 in zip(source, target, strict=False):
         matrix.append([p1[0], p1[1], 1, 0, 0, 0, -p2[0] * p1[0], -p2[0] * p1[1]])
         matrix.append([0, 0, 0, p1[0], p1[1], 1, -p2[1] * p1[0], -p2[1] * p1[1]])
     a = np.array(matrix, dtype=np.float64)

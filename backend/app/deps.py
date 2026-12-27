@@ -45,18 +45,18 @@ def _resolve_user_id_from_token(authorization: str | None) -> int:
     try:
         payload = decode_access_token(token)
         return int(payload["sub"])
-    except pyjwt.ExpiredSignatureError:
+    except pyjwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=401,
             detail="登录已过期，请重新登录",
             headers={"WWW-Authenticate": "Bearer"},
-        )
-    except (pyjwt.InvalidTokenError, KeyError, TypeError, ValueError):
+        ) from exc
+    except (pyjwt.InvalidTokenError, KeyError, TypeError, ValueError) as exc:
         raise HTTPException(
             status_code=401,
             detail="认证令牌无效，请重新登录",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from exc
 
 
 def get_current_user(

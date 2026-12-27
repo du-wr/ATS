@@ -1,0 +1,40 @@
+# ruff 配置（E2 代码规范）
+#
+# 原则：只做"检查"，不强制批量重排已验证的代码。
+# - 开启的规则集：E/W（pycodestyle）、F（pyflakes，能抓未使用导入/未定义变量）、
+#   I（isort 导入顺序）、B（bugbear，常见易错写法）
+# - 暂不开启 ANN/D/S 等要求补类型或文档字符串的规则，避免大面积改动业务代码
+# - 行宽 100：与现有代码风格一致（原代码基本控制在 100 以内）
+#
+# 用法：
+#   .\venv\Scripts\ruff.exe check app tests          # 检查
+#   .\venv\Scripts\ruff.exe check --fix app tests    # 自动修复可安全修复的项
+#   .\venv\Scripts\ruff.exe format --check app tests # 仅检查格式（不写回）
+
+line-length = 100
+target-version = "py310"
+
+exclude = [
+    "venv",
+    ".venv",
+    "__pycache__",
+    # 迁移脚本是 alembic 自动生成的，不参与规范检查
+    "alembic/versions",
+]
+
+[lint]
+select = ["E", "F", "I", "B"]
+ignore = [
+    # FastAPI 的依赖注入就是写在参数默认值里的函数调用，这条对项目全是误报
+    "B008",
+    # 行宽交给格式化工具；本阶段不批量重排代码，故不因长行报错
+    "E501",
+]
+
+[lint.isort]
+# 与本项目习惯保持一致：标准库 / 第三方 / 本地包 三段分组
+known-first-party = ["app"]
+
+[lint.per-file-ignores]
+# 测试脚本允许 assert 与长样本字符串
+"tests/*" = ["E501", "B011"]
