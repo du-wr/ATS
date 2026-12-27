@@ -1,0 +1,856 @@
+{
+  "golden_version": "v1.0",
+  "rows": [
+    {
+      "id": "S01",
+      "name": "赵子豪",
+      "desc": "RAG 全流程 + 工程化 + API 优化",
+      "elapsed": 3.23,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "name": "钱晓",
+      "desc": "LangChain 调包，无 RAG 细节",
+      "elapsed": 3.38,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "AI 过严（把满足判为不足）"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "name": "孙明",
+      "desc": "纯后端，无 AI 经验",
+      "elapsed": 2.73,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "未提及口径差异（unmatched / insufficient 混淆）"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "name": "李思",
+      "desc": "算法强 RAG，Python 仅脚本",
+      "elapsed": 2.95,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "AI 过严（把满足判为不足）"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "name": "周雨",
+      "desc": "应届生，只有课程作业",
+      "elapsed": 2.53,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "未提及口径差异（unmatched / insufficient 混淆）"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "name": "吴迪",
+      "desc": "大模型平台，有 API 优化无 RAG",
+      "elapsed": 2.46,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "name": "郑凯",
+      "desc": "全栈工程化，无 AI",
+      "elapsed": 2.54,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "未提及口径差异（unmatched / insufficient 混淆）"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "name": "冯婷",
+      "desc": "RAG Demo，调包完成",
+      "elapsed": 2.96,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "name": "陈昊",
+      "desc": "有分块与向量化，缺召回评估",
+      "elapsed": 2.99,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "AI 过严（把满足判为不足）"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S10",
+      "name": "蒋楠",
+      "desc": "Python 只会写脚本",
+      "elapsed": 2.9,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "未提及口径差异（unmatched / insufficient 混淆）"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "name": "韩磊",
+      "desc": "API 治理强，无 RAG",
+      "elapsed": 2.35,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "未提及口径差异（unmatched / insufficient 混淆）"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "name": "杨帆",
+      "desc": "数据工程，Python 工程化",
+      "elapsed": 2.72,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "未提及口径差异（unmatched / insufficient 混淆）"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "name": "朱琳",
+      "desc": "RAG + 并发，Python 表述弱",
+      "elapsed": 2.43,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S14",
+      "name": "秦峰",
+      "desc": "运维，与岗位无关",
+      "elapsed": 2.08,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "unmatched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "unmatched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "unmatched",
+          "agree": false,
+          "mismatch_type": "未提及口径差异（unmatched / insufficient 混淆）"
+        }
+      ]
+    },
+    {
+      "id": "S15",
+      "name": "许雯",
+      "desc": "RAG 全黑盒，只配参数",
+      "elapsed": 3.39,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S16",
+      "name": "何静",
+      "desc": "前端转 AI，仅 Prompt 练习",
+      "elapsed": 2.34,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "unmatched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "unmatched",
+          "ai": "unmatched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S17",
+      "name": "罗成",
+      "desc": "推理部署 + 并发调度",
+      "elapsed": 2.64,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "matched",
+          "ai": "insufficient",
+          "agree": false,
+          "mismatch_type": "AI 过严（把满足判为不足）"
+        }
+      ]
+    },
+    {
+      "id": "S18",
+      "name": "谢婷",
+      "desc": "只写了解 RAG",
+      "elapsed": 2.95,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S19",
+      "name": "邓超宇",
+      "desc": "工程化 + RAG 全流程，无 API 优化",
+      "elapsed": 2.67,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "matched",
+          "ai": "matched",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    },
+    {
+      "id": "S20",
+      "name": "曹敏",
+      "desc": "只有技能清单",
+      "elapsed": 2.69,
+      "error": null,
+      "ai_mode": "live",
+      "ai_model": "deepseek-chat",
+      "knowledge_used": true,
+      "items": [
+        {
+          "requirement_id": "R1",
+          "requirement": "熟悉 Python 工程化开发",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R2",
+          "requirement": "具备完整 RAG 系统落地经验",
+          "type": "必须",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        },
+        {
+          "requirement_id": "R3",
+          "requirement": "有大模型 API 并发与成本优化经验",
+          "type": "加分",
+          "golden": "insufficient",
+          "ai": "insufficient",
+          "agree": true,
+          "mismatch_type": "一致"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total_items": 60,
+    "agree_items": 49,
+    "overall_rate": 81.7,
+    "per_requirement": {
+      "R1": {
+        "text": "熟悉 Python 工程化开发",
+        "type": "必须",
+        "total": 20,
+        "agree": 18,
+        "rate": 90.0
+      },
+      "R2": {
+        "text": "具备完整 RAG 系统落地经验",
+        "type": "必须",
+        "total": 20,
+        "agree": 13,
+        "rate": 65.0
+      },
+      "R3": {
+        "text": "有大模型 API 并发与成本优化经验",
+        "type": "加分",
+        "total": 20,
+        "agree": 18,
+        "rate": 90.0
+      }
+    },
+    "per_golden_label": {
+      "matched": {
+        "total": 19,
+        "agree": 15,
+        "rate": 78.9
+      },
+      "unmatched": {
+        "total": 10,
+        "agree": 4,
+        "rate": 40.0
+      },
+      "insufficient": {
+        "total": 31,
+        "agree": 30,
+        "rate": 96.8
+      }
+    },
+    "confusion_matrix": {
+      "matched": {
+        "matched": 15,
+        "unmatched": 0,
+        "insufficient": 4,
+        "missing": 0
+      },
+      "unmatched": {
+        "matched": 0,
+        "unmatched": 4,
+        "insufficient": 6,
+        "missing": 0
+      },
+      "insufficient": {
+        "matched": 0,
+        "unmatched": 1,
+        "insufficient": 30,
+        "missing": 0
+      }
+    },
+    "mismatch_types": {
+      "AI 过严（把满足判为不足）": 4,
+      "未提及口径差异（unmatched / insufficient 混淆）": 7
+    },
+    "avg_elapsed": 2.75,
+    "failed_samples": []
+  }
+}

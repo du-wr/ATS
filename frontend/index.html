@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能筛选 - F2 MVP</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 顶部导航切换 -->
+    <header class="topbar">
+        <h1>AI 招聘智能筛选系统</h1>
+        <nav class="tabs">
+            <button id="tab-jobs" class="tab-btn active" onclick="switchTab('jobs')">职位配置</button>
+            <button id="tab-candidates" class="tab-btn" onclick="switchTab('candidates')">候选人筛选</button>
+        </nav>
+        <!-- 当前登录用户与退出入口 -->
+        <div id="current-user-box" class="user-box"></div>
+    </header>
+
+    <main class="container">
+        <!-- 页面1：职位配置 -->
+        <section id="page-jobs" class="page active">
+            <div class="card">
+                <h2>配置职位</h2>
+                <div class="form-row">
+                    <label>职位名称</label>
+                    <input id="job-title" type="text" placeholder="例如：AI 应用开发工程师">
+                </div>
+                <h3 class="sub-title">职位要求（区分必须 / 加分，建议3-5项）</h3>
+                <div id="requirement-rows"></div>
+                <button class="btn btn-outline" onclick="addRequirementRow()">+ 添加要求</button>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="handleSaveJob()">保存职位</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>已保存职位</h2>
+                <div id="job-list" class="job-list"></div>
+            </div>
+        </section>
+
+        <!-- 页面2：候选人筛选 -->
+        <section id="page-candidates" class="page">
+            <div class="card">
+                <h2>提交候选人</h2>
+                <div class="form-row">
+                    <label>目标职位</label>
+                    <select id="job-select" onchange="onJobSelectChange(this.value)"></select>
+                </div>
+                <div class="form-row">
+                    <label>姓名</label>
+                    <input id="candidate-name" type="text" placeholder="候选人姓名">
+                </div>
+                <div class="form-row">
+                    <label>当前公司</label>
+                    <input id="candidate-company" type="text" placeholder="当前所在公司（可选）">
+                </div>
+                <div class="form-row">
+                    <label>简历文件识别</label>
+                    <div id="resume-dropzone" class="dropzone" onclick="document.getElementById('resume-file-input').click()">
+                        <div class="dropzone-icon">📄</div>
+                        <div class="dropzone-text">
+                            <strong>点击选择</strong> 或拖拽简历文件到此处
+                            <span class="dropzone-hint">支持 PDF / Word(.docx) / 图片（PNG、JPG），单文件不超过 10MB</span>
+                        </div>
+                        <input id="resume-file-input" type="file" class="hidden-input"
+                               accept=".pdf,.docx,.png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff"
+                               onchange="handleResumeFileChange(this)">
+                    </div>
+                    <div id="resume-parse-status" class="parse-status hidden"></div>
+                </div>
+                <div class="form-row">
+                    <label>简历全文</label>
+                    <textarea id="candidate-resume" rows="8" placeholder="粘贴候选人简历全文文本，或上传简历文件自动识别填充"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="handleSubmitCandidate()">提交候选人</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>候选人列表</h2>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>姓名</th>
+                            <th>当前公司</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="candidate-list"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- 弹窗：AI详情报告 -->
+    <div id="modal-mask" class="modal-mask hidden" onclick="closeModalOnMask(event)">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>AI 分析报告</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="modal-body" class="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- 弹窗：登录 -->
+    <div id="login-mask" class="modal-mask hidden">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h2>登录</h2>
+                <button class="modal-close" onclick="hideLoginModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="login-tip" class="login-tip" style="display:none"></div>
+                <div class="form-row">
+                    <label>用户名</label>
+                    <input id="login-username" type="text" placeholder="请输入用户名" autocomplete="username">
+                </div>
+                <div class="form-row">
+                    <label>密码</label>
+                    <input id="login-password" type="password" placeholder="请输入密码" autocomplete="current-password"
+                           onkeydown="if(event.key==='Enter'){handleLoginSubmit();}">
+                </div>
+                <div id="login-error" class="login-error"></div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="handleLoginSubmit()">登录</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

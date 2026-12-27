@@ -1,0 +1,719 @@
+/* ===== 全局基础样式 ===== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #f4f6f9;
+    color: #2c3e50;
+    line-height: 1.6;
+}
+
+/* ===== 顶部导航 ===== */
+.topbar {
+    background: #1f2d3d;
+    color: #fff;
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.topbar h1 {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.tabs .tab-btn {
+    background: transparent;
+    color: #b8c2cf;
+    border: none;
+    font-size: 15px;
+    padding: 8px 18px;
+    margin-left: 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.tabs .tab-btn:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.tabs .tab-btn.active {
+    color: #fff;
+    background: #409eff;
+}
+
+/* ===== 主体布局 ===== */
+.container {
+    max-width: 960px;
+    margin: 24px auto;
+    padding: 0 16px;
+}
+
+.page {
+    display: none;
+}
+
+.page.active {
+    display: block;
+}
+
+.card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+.card h2 {
+    font-size: 18px;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eef1f5;
+}
+
+.sub-title {
+    font-size: 14px;
+    color: #6b7a8d;
+    margin: 16px 0 8px;
+}
+
+/* ===== 表单 ===== */
+.form-row {
+    margin-bottom: 12px;
+}
+
+.form-row label {
+    display: block;
+    font-size: 14px;
+    color: #4a5a6a;
+    margin-bottom: 4px;
+}
+
+.form-row input,
+.form-row select,
+.form-row textarea {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #d5dce4;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.form-row input:focus,
+.form-row select:focus,
+.form-row textarea:focus {
+    border-color: #409eff;
+}
+
+.form-row textarea {
+    resize: vertical;
+}
+
+.form-actions {
+    margin-top: 16px;
+    text-align: right;
+}
+
+/* ===== 简历文件上传区 ===== */
+.dropzone {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border: 2px dashed #c8d3e0;
+    border-radius: 8px;
+    background: #fafcff;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.dropzone:hover,
+.dropzone.dragover {
+    border-color: #409eff;
+    background: #f0f7ff;
+}
+
+.dropzone-icon {
+    font-size: 26px;
+    line-height: 1;
+}
+
+.dropzone-text {
+    font-size: 14px;
+    color: #4a5a6a;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.dropzone-text strong {
+    color: #409eff;
+}
+
+.dropzone-hint {
+    font-size: 12px;
+    color: #8a99a8;
+}
+
+.hidden-input {
+    display: none;
+}
+
+.parse-status {
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.parse-status.hidden {
+    display: none;
+}
+
+.parse-status.is-loading {
+    background: #eef5ff;
+    color: #2b6cb0;
+    border: 1px solid #cfe2ff;
+}
+
+.parse-status.is-success {
+    background: #f0f9f2;
+    color: #2f7a44;
+    border: 1px solid #c9ebd3;
+}
+
+.parse-status.is-error {
+    background: #fff4f0;
+    color: #b4462a;
+    border: 1px solid #ffd9cc;
+}
+
+.parse-status .parse-warning {
+    display: block;
+    margin-top: 4px;
+    color: #a06a12;
+}
+
+/* ===== 要求条目行 ===== */
+.requirement-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+}
+
+.requirement-row input.req-text {
+    flex: 2;
+}
+
+.requirement-row select.req-type {
+    flex: 0 0 90px;
+    padding: 8px;
+    border: 1px solid #d5dce4;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.requirement-row input.req-keyword {
+    flex: 1;
+}
+
+.requirement-row .btn-remove {
+    flex: 0 0 32px;
+    height: 36px;
+    border: none;
+    background: #fde2e2;
+    color: #e74c3c;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+.requirement-row .btn-remove:hover {
+    background: #f9c8c8;
+}
+
+/* ===== 按钮 ===== */
+.btn {
+    border: none;
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-primary {
+    background: #409eff;
+    color: #fff;
+}
+
+.btn-primary:hover {
+    background: #337ecc;
+}
+
+.btn-outline {
+    background: #fff;
+    color: #409eff;
+    border: 1px dashed #409eff;
+    padding: 6px 14px;
+}
+
+.btn-outline:hover {
+    background: #ecf5ff;
+}
+
+.btn-small {
+    padding: 5px 12px;
+    font-size: 13px;
+    border-radius: 5px;
+}
+
+.btn-success {
+    background: #67c23a;
+    color: #fff;
+}
+
+.btn-success:hover {
+    background: #55a52f;
+}
+
+.btn-warning {
+    background: #e6a23c;
+    color: #fff;
+}
+
+.btn-warning:hover {
+    background: #c88a2e;
+}
+
+.btn-danger {
+    background: #f56c6c;
+    color: #fff;
+}
+
+.btn-danger:hover {
+    background: #d9534f;
+}
+
+.btn:disabled {
+    background: #c0cdd8;
+    cursor: not-allowed;
+}
+
+/* ===== 职位列表 ===== */
+.job-list .job-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px;
+    border: 1px solid #eef1f5;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    gap: 12px;
+}
+
+.job-item-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.job-item .job-title {
+    font-weight: 600;
+    font-size: 15px;
+}
+
+.job-item .job-meta {
+    font-size: 13px;
+    color: #8a97a5;
+    margin-top: 2px;
+}
+
+/* ===== 数据表格 ===== */
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.data-table th,
+.data-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #eef1f5;
+}
+
+.data-table th {
+    background: #f8fafc;
+    color: #5a6b7d;
+    font-weight: 600;
+}
+
+/* ===== 状态标签 ===== */
+.status-tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+}
+
+.status-pending {
+    background: #f0f2f5;
+    color: #8a97a5;
+}
+
+.status-running {
+    background: #e1f0ff;
+    color: #409eff;
+}
+
+.status-done {
+    background: #e1f7d8;
+    color: #52a02a;
+}
+
+.status-reviewed {
+    background: #f3e8ff;
+    color: #8e44ad;
+}
+
+/* ===== 弹窗 ===== */
+.modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 25, 35, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-mask.hidden {
+    display: none;
+}
+
+.modal {
+    background: #fff;
+    border-radius: 12px;
+    width: 720px;
+    max-width: 92vw;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 24px;
+    border-bottom: 1px solid #eef1f5;
+}
+
+.modal-header h2 {
+    font-size: 17px;
+}
+
+.modal-close {
+    border: none;
+    background: transparent;
+    font-size: 24px;
+    color: #8a97a5;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.modal-close:hover {
+    color: #2c3e50;
+}
+
+.modal-body {
+    padding: 20px 24px;
+    overflow-y: auto;
+}
+
+/* ===== AI 模式状态条 ===== */
+.ai-mode-badge {
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ai-mode-live {
+    background: #e1f7d8;
+    color: #2b7a2b;
+    border: 1px solid #a3d991;
+}
+
+.ai-mode-fallback {
+    background: #fde2e2;
+    color: #b44040;
+    border: 1px solid #f0b0b0;
+}
+
+.ai-mode-mock {
+    background: #fdf8ec;
+    color: #8a6a1a;
+    border: 1px solid #e6d29a;
+}
+
+/* ===== 企业知识库提示 ===== */
+.kb-notice-banner {
+    background: linear-gradient(135deg, #e6f4ff, #f0f8ff);
+    color: #1a5fb4;
+    border: 2px solid #4a90d9;
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(74, 144, 217, 0.2);
+}
+
+.kb-notice {
+    background: #fff7e6;
+    color: #c77a1f;
+    border: 1px solid #f4c97a;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+/* ===== 知识库驳回的证据不足项（橙色高亮）===== */
+.req-item.kb-rejected {
+    background: #fff3e0;
+    border-left: 3px solid #e67e22;
+}
+
+.req-item .kb-rejected-reason {
+    color: #d35400;
+    font-weight: 600;
+}
+
+/* ===== 报告分区 ===== */
+.report-section {
+    margin-bottom: 18px;
+}
+
+.report-section h3 {
+    font-size: 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.dot-green { background: #67c23a; }
+.dot-red { background: #f56c6c; }
+.dot-yellow { background: #e6a23c; }
+
+.req-item {
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.req-item .req-name {
+    font-weight: 600;
+}
+
+.req-item .req-evidence {
+    color: #6b7a8d;
+    margin-top: 2px;
+}
+
+.req-item.matched {
+    background: #f4fbef;
+    border-left: 3px solid #67c23a;
+}
+
+.req-item.unmatched {
+    background: #fef2f2;
+    border-left: 3px solid #f56c6c;
+}
+
+.req-item.insufficient {
+    background: #fdf8ec;
+    border-left: 3px solid #e6a23c;
+}
+
+.report-text {
+    background: #f8fafc;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+}
+
+.question-list {
+    padding-left: 20px;
+    font-size: 13px;
+}
+
+.next-step {
+    display: inline-block;
+    background: #ecf5ff;
+    color: #409eff;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+/* ===== 复核区 ===== */
+.review-section {
+    border-top: 1px solid #eef1f5;
+    padding-top: 16px;
+    margin-top: 4px;
+}
+
+.review-section h3 {
+    font-size: 14px;
+    margin-bottom: 10px;
+}
+
+.review-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+    justify-content: flex-end;
+}
+
+.review-comment {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #d5dce4;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    resize: vertical;
+}
+
+.reviewed-badge {
+    display: inline-block;
+    background: #f3e8ff;
+    color: #8e44ad;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.empty-tip {
+    text-align: center;
+    color: #a5b1bd;
+    font-size: 14px;
+    padding: 20px 0;
+}
+
+/* ===== 顶部用户区（登录/退出） ===== */
+.user-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: #d6dde6;
+    white-space: nowrap;
+}
+
+.user-box .user-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.user-box .user-role {
+    font-style: normal;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 12px;
+}
+
+.btn-link {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-link:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+/* ===== 登录弹窗 ===== */
+.modal-sm {
+    width: 400px;
+}
+
+.login-tip {
+    background: #fdf8ec;
+    border-left: 3px solid #e6a23c;
+    color: #8a6d3b;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.login-error {
+    color: #f56c6c;
+    font-size: 13px;
+    min-height: 18px;
+    margin: 4px 0;
+}
+
+/* ===== 环境标识角标（staging / production） ===== */
+.env-badge {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 2000;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    pointer-events: none;
+    user-select: none;
+}
+
+.env-badge.env-staging {
+    background: #e6a23c;
+}
+
+.env-badge.env-production {
+    background: #f56c6c;
+}

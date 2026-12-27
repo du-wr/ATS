@@ -1,0 +1,124 @@
+{
+  "samples": [
+    {
+      "file": "01_docx_field.docx",
+      "format": "docx",
+      "expected_name": "张伟",
+      "expected_company": "字节跳动"
+    },
+    {
+      "file": "02_docx_header.docx",
+      "format": "docx",
+      "expected_name": "李娜",
+      "expected_company": "阿里巴巴集团"
+    },
+    {
+      "file": "03_docx_table.docx",
+      "format": "docx",
+      "expected_name": "王芳",
+      "expected_company": "腾讯科技有限公司"
+    },
+    {
+      "file": "04_docx_mixed.docx",
+      "format": "docx",
+      "expected_name": "陈杰",
+      "expected_company": "美团"
+    },
+    {
+      "file": "05_docx_nocompany.docx",
+      "format": "docx",
+      "expected_name": "刘洋",
+      "expected_company": null
+    },
+    {
+      "file": "06_docx_workunit.docx",
+      "format": "docx",
+      "expected_name": "赵敏",
+      "expected_company": "京东集团"
+    },
+    {
+      "file": "07_docx_title.docx",
+      "format": "docx",
+      "expected_name": "孙磊",
+      "expected_company": "网易杭州研究院"
+    },
+    {
+      "file": "08_docx_long.docx",
+      "format": "docx",
+      "expected_name": "周洁",
+      "expected_company": "携程旅行"
+    },
+    {
+      "file": "09_pdf_field.pdf",
+      "format": "pdf",
+      "expected_name": "吴强",
+      "expected_company": "百度"
+    },
+    {
+      "file": "10_pdf_header.pdf",
+      "format": "pdf",
+      "expected_name": "郑昊",
+      "expected_company": "小米科技"
+    },
+    {
+      "file": "11_pdf_workfield.pdf",
+      "format": "pdf",
+      "expected_name": "冯雪",
+      "expected_company": "快手"
+    },
+    {
+      "file": "12_pdf_nocompany.pdf",
+      "format": "pdf",
+      "expected_name": "陈立",
+      "expected_company": null
+    },
+    {
+      "file": "13_pdf_twocolumn.pdf",
+      "format": "pdf",
+      "expected_name": "韩雪",
+      "expected_company": "哔哩哔哩"
+    },
+    {
+      "file": "14_pdf_english.pdf",
+      "format": "pdf",
+      "expected_name": "Linda Wang",
+      "expected_company": "滴滴出行"
+    },
+    {
+      "file": "15_img_hd.png",
+      "format": "image",
+      "expected_name": "曹阳",
+      "expected_company": "拼多多"
+    },
+    {
+      "file": "16_img_normal.png",
+      "format": "image",
+      "expected_name": "沈梦",
+      "expected_company": "华为技术有限公司"
+    },
+    {
+      "file": "17_img_small.jpg",
+      "format": "image",
+      "expected_name": "何军",
+      "expected_company": "商汤科技"
+    },
+    {
+      "file": "18_img_blur.jpg",
+      "format": "image",
+      "expected_name": "许静",
+      "expected_company": "小红书"
+    },
+    {
+      "file": "19_img_gray.png",
+      "format": "image",
+      "expected_name": "邓伟",
+      "expected_company": "大疆创新"
+    },
+    {
+      "file": "20_img_rotate.png",
+      "format": "image",
+      "expected_name": "袁媛",
+      "expected_company": "蔚来汽车"
+    }
+  ]
+}

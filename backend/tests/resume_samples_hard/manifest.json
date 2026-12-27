@@ -1,0 +1,193 @@
+{
+  "samples": [
+    {
+      "file": "h01_docx_plain.docx",
+      "format": "docx",
+      "expected_name": "张伟",
+      "expected_company": "字节跳动",
+      "degrade": "plain"
+    },
+    {
+      "file": "h02_docx_multicol_table.docx",
+      "format": "docx",
+      "expected_name": "王芳",
+      "expected_company": "腾讯科技有限公司",
+      "degrade": "multicol_table"
+    },
+    {
+      "file": "h03_docx_name_no_label.docx",
+      "format": "docx",
+      "expected_name": "张伟",
+      "expected_company": "字节跳动",
+      "degrade": "plain"
+    },
+    {
+      "file": "h04_docx_company_in_exp.docx",
+      "format": "docx",
+      "expected_name": "刘洋",
+      "expected_company": "美团",
+      "degrade": "plain"
+    },
+    {
+      "file": "h05_docx_name_in_header.docx",
+      "format": "docx",
+      "expected_name": "赵敏",
+      "expected_company": "京东集团",
+      "degrade": "header"
+    },
+    {
+      "file": "h06_docx_mixed_lang.docx",
+      "format": "docx",
+      "expected_name": "孙磊",
+      "expected_company": "网易杭州研究院",
+      "degrade": "plain"
+    },
+    {
+      "file": "h07_docx_company_english.docx",
+      "format": "docx",
+      "expected_name": "周洁",
+      "expected_company": "字节跳动（ByteDance）",
+      "degrade": "plain"
+    },
+    {
+      "file": "h08_docx_name_with_position.docx",
+      "format": "docx",
+      "expected_name": "吴强",
+      "expected_company": "百度",
+      "degrade": "plain"
+    },
+    {
+      "file": "h09_docx_section_table.docx",
+      "format": "docx",
+      "expected_name": "郑昊",
+      "expected_company": "小米科技",
+      "degrade": "section_table"
+    },
+    {
+      "file": "h10_pdf_plain.pdf",
+      "format": "pdf",
+      "expected_name": "冯雪",
+      "expected_company": "快手",
+      "degrade": "pdf_plain"
+    },
+    {
+      "file": "h11_pdf_two_column.pdf",
+      "format": "pdf",
+      "expected_name": "韩雪",
+      "expected_company": "哔哩哔哩",
+      "degrade": "pdf_two_column"
+    },
+    {
+      "file": "h12_pdf_three_column.pdf",
+      "format": "pdf",
+      "expected_name": "曹阳",
+      "expected_company": "拼多多",
+      "degrade": "pdf_three_column"
+    },
+    {
+      "file": "h13_pdf_scanned.pdf",
+      "format": "pdf",
+      "expected_name": "沈梦",
+      "expected_company": "华为技术有限公司",
+      "degrade": "pdf_scanned"
+    },
+    {
+      "file": "h14_pdf_no_label.pdf",
+      "format": "pdf",
+      "expected_name": "何军",
+      "expected_company": "商汤科技",
+      "degrade": "pdf_plain"
+    },
+    {
+      "file": "h15_pdf_company_in_exp.pdf",
+      "format": "pdf",
+      "expected_name": "许静",
+      "expected_company": "小红书",
+      "degrade": "pdf_plain"
+    },
+    {
+      "file": "h16_pdf_tiny_font.pdf",
+      "format": "pdf",
+      "expected_name": "邓伟",
+      "expected_company": "大疆创新",
+      "degrade": "pdf_tiny"
+    },
+    {
+      "file": "h17_img_photo_perspective.png",
+      "format": "image",
+      "expected_name": "袁媛",
+      "expected_company": "蔚来汽车",
+      "degrade": "photo"
+    },
+    {
+      "file": "h18_img_low_res.png",
+      "format": "image",
+      "expected_name": "李娜",
+      "expected_company": "阿里巴巴集团",
+      "degrade": "low_res"
+    },
+    {
+      "file": "h19_img_jpeg_heavy.jpg",
+      "format": "image",
+      "expected_name": "陈杰",
+      "expected_company": "美团",
+      "degrade": "jpeg_heavy"
+    },
+    {
+      "file": "h20_img_blur.png",
+      "format": "image",
+      "expected_name": "陈立",
+      "expected_company": "哔哩哔哩",
+      "degrade": "blur"
+    },
+    {
+      "file": "h21_img_gray_lowcontrast.png",
+      "format": "image",
+      "expected_name": "赵敏",
+      "expected_company": "京东集团",
+      "degrade": "gray_lowcontrast"
+    },
+    {
+      "file": "h22_img_rotate.png",
+      "format": "image",
+      "expected_name": "孙磊",
+      "expected_company": "网易杭州研究院",
+      "degrade": "rotate"
+    },
+    {
+      "file": "h23_img_stamp.png",
+      "format": "image",
+      "expected_name": "周洁",
+      "expected_company": "携程旅行",
+      "degrade": "stamp"
+    },
+    {
+      "file": "h24_img_watermark.png",
+      "format": "image",
+      "expected_name": "吴强",
+      "expected_company": "百度",
+      "degrade": "watermark"
+    },
+    {
+      "file": "h25_img_chat_screenshot.png",
+      "format": "image",
+      "expected_name": "郑昊",
+      "expected_company": "小米科技",
+      "degrade": "chat"
+    },
+    {
+      "file": "h26_img_glare.png",
+      "format": "image",
+      "expected_name": "冯雪",
+      "expected_company": "快手",
+      "degrade": "glare"
+    },
+    {
+      "file": "h27_img_crease.png",
+      "format": "image",
+      "expected_name": "韩雪",
+      "expected_company": "哔哩哔哩",
+      "degrade": "crease"
+    }
+  ]
+}

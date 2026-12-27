@@ -1,0 +1,26 @@
+fastapi==0.115.6
+uvicorn==0.34.0
+sqlalchemy==2.0.36
+python-dotenv==1.0.1
+httpx==0.28.1
+pydantic==2.10.4
+pydantic-settings==2.7.0
+pytest==9.2.0
+# 0.0.32 是最后支持 Python 3.10 的版本；0.0.33+ 要求 >=3.11
+# 容器基础镜像为 3.10，故固定在此版本；功能（multipart 上传解析）不受影响
+python-multipart==0.0.32
+pypdf==7.4.2
+python-docx==1.2.0
+rapidocr-onnxruntime==1.2.3
+pymupdf>=1.24.0
+PyJWT==2.15.1
+bcrypt==5.1.0
+pymysql==1.2.4
+cryptography==51.0.1
+alembic==1.20.1
+# Prometheus 指标采集：纯 Python，无额外系统依赖。
+# 多 worker 下用 multiprocess 模式汇总各进程计数（见 app/metrics.py）
+prometheus-client==0.21.1
+# gunicorn 仅 Linux 可用（依赖 fcntl）；本地 Windows 开发跳过安装，
+# 容器/生产环境会自动安装
+gunicorn==23.0.0; sys_platform != "win32"

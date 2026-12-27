@@ -1,0 +1,17 @@
+# 虚拟环境与缓存
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 本地数据库（容器内使用 Volume 挂载的库，不应打进镜像）
+*.db
+*.db-journal
+
+# 环境变量（含密钥，通过 docker-compose 的 env_file 注入）
+.env
+
+# IDE
+.vscode/
+.idea/

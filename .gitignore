@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+
+# 环境变量（含密钥）
+.env
+
+# 数据库
+*.db
+
+# Docker 持久化数据（MySQL 数据文件等）
+data/
+
+# HTTPS 证书（含私钥，绝对不能提交）
+nginx/certs/
+
+# 本地验收脚本（可能写入密码）
+*.local.ps1
+
+# 数据库备份（含候选人隐私数据，不得提交）
+backups/
+
+# 运行日志
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# AI 工具产物与本地工作区配置（可能含 MCP 地址等环境相关信息）
+.trae/
+.trae-html-share-packages/
+.screenshots/
