@@ -399,6 +399,7 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 备份 | 定时任务 + 手动触发 | `Last Result: 0`，日志 7 表校验通过 |
 | 备份 | 恢复演练 | 临时库行数一致 |
 | 回归 | `ruff check app tests` | All checks passed |
+| 回归 | CI 工作流（推送后） | lint / test / build 三个 job 全绿 |
 
 ---
 
@@ -416,4 +417,5 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 反代 | `nginx/nginx.conf` |
 | 压测 | `loadtest/locustfile.py`、`loadtest/run_loadtest.ps1`、`loadtest/mint_token.py` |
 | 规范 | `backend/ruff.toml` |
+| CI | `.github/workflows/ci.yml`（ruff / pytest / 镜像构建，推送到 GitHub 即生效） |
 | 方案 | `docs/PRODUCTION_PLAN.md` |
