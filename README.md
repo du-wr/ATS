@@ -842,7 +842,7 @@ cd d:\35174\Desktop\F2-MVP\backend
 | 代码规范 | `ruff check app tests` + Alertmanager 中转脚本 | 约 15 秒 |
 | 单元测试 | `pytest tests -q` | 约 45 秒 |
 | 运维配置校验 | `promtool check rules`、`amtool check-config`、`nginx -t`、`docker compose config` | 约 20 秒 |
-| 镜像构建 | 构建后端镜像 + 容器内导入冒烟（仅主分支） | 约 4 分钟（依赖不变时） |
+| 镜像构建 | 构建后端镜像 + 容器内导入冒烟（仅主分支） | 命中缓存约 1 分钟；依赖变更需全量重装（实测约 20 分钟） |
 
 ### 3. 验收脚本（PowerShell）—— 验证业务规则
 
