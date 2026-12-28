@@ -224,9 +224,16 @@ def _simulate_failure_if_needed() -> None:
     """故障注入：用于验证降级链路
 
     读取环境变量 MOCK_AI_FAILURE（调用时读取，便于运行时切换），
-    为 true 时直接抛出异常，模拟大模型调用失败。
+    为 true 时先记一次失败指标，再抛出异常，模拟大模型调用失败。
+
+    为什么注入也要记指标：
+    故障注入本身就是用来演练「降级 + 失败率告警」的，
+    如果这条路径不计入 f2_ai_requests_total{result="failed"}，
+    指标恒为 0，AiFailureRateHigh 规则永远触发不了，演练等于没做。
+    耗时记 0.0：注入路径没有真实网络耗时，不该污染延迟直方图。
     """
     if os.getenv("MOCK_AI_FAILURE", "false").lower() == "true":
+        observe_ai(provider_label(API_URL), False, 0.0)
         raise RuntimeError("MOCK_AI_FAILURE=true：模拟大模型调用失败（故障注入）")
 
 

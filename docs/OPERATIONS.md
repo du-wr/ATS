@@ -201,6 +201,11 @@ sum(rate(f2_ai_request_duration_seconds_sum[10m])) / sum(rate(f2_ai_request_dura
 | `ApiTargetDown` | 抓取失败持续 1 分钟 | critical |
 
 > 规则触发后由 Alertmanager 负责去重、分组、静默，再经中转推送到企业微信群，见 5.5。
+>
+> **告警演练**：临时把 `backend\.env` 的 `MOCK_AI_FAILURE=true` 打开并重启 api，
+> 每次 AI 分析都会记一次失败（耗时记 0，不影响延迟指标），10 分钟失败率会涨到 100%，
+> 可用来验证 `AiFailureRateHigh` 是否真的能推到群里。演练结束务必改回 `false` 并重启 api
+> （生产环境长期开着等于 AI 功能全挂）。
 
 ### 5.5 告警通知（Alertmanager → 企业微信群）
 

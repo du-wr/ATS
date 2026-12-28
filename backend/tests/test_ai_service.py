@@ -271,6 +271,34 @@ def test_failure_injection_is_read_at_call_time(monkeypatch):
     assert result["ai_mode"] == "mock"
 
 
+def test_failure_injection_records_failed_metric(monkeypatch):
+    """故障注入也要计入失败指标，否则 AiFailureRateHigh 告警规则无法演练"""
+    monkeypatch.setattr(ai_service, "USE_MOCK_AI", True)
+    monkeypatch.setenv("MOCK_AI_FAILURE", "true")
+    provider = ai_service.provider_label(ai_service.API_URL)
+
+    before_failed = _sample_value(
+        _render_text(), "f2_ai_requests_total", provider=provider, result="failed"
+    )
+    before_success = _sample_value(
+        _render_text(), "f2_ai_requests_total", provider=provider, result="success"
+    )
+
+    with pytest.raises(RuntimeError):
+        _run(ai_service.analyze_candidate(_REQUIREMENTS, "简历正文"))
+
+    text = _render_text()
+    assert (
+        _sample_value(text, "f2_ai_requests_total", provider=provider, result="failed")
+        == before_failed + 1
+    )
+    # 注入的是失败，不能顺手把成功数也加上
+    assert (
+        _sample_value(text, "f2_ai_requests_total", provider=provider, result="success")
+        == before_success
+    )
+
+
 # ---------------------------------------------------------------------------
 # 三、真实调用分支：失败不降级但必须记录失败指标 / 成功解析 fenced JSON
 # ---------------------------------------------------------------------------

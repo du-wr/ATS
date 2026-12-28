@@ -125,8 +125,11 @@
    并把 `SecurityHeadersMiddleware` 移到最外层，使该 500 也带上安全头。
    实测：真实应用与运行中的容器内均为 `500 + X-Request-Id + X-Frame-Options: DENY`；
    用例数 116 → 118（新增 2 条，覆盖自动生成与透传 request_id 两种情况）；
-2. `app/services/ai_service.py`：`MOCK_AI_FAILURE=true` 的故障注入在调用前就抛错，
-   不计入 `f2_ai_requests_total{result="failed"}`（仅影响测试钩子，不影响真实失败统计）；
+2. **（2026-12-28 已修复）** 原问题：`MOCK_AI_FAILURE=true` 的故障注入在调用前抛错，
+   不计入 `f2_ai_requests_total{result="failed"}`，导致失败率指标恒为 0，
+   `AiFailureRateHigh` 规则无法演练。修复：注入路径先记一次失败指标（耗时记 0，不污染延迟直方图）再抛错；
+   容器内实测：注入后 `/metrics` 出现 `f2_ai_requests_total{provider="deepseek",result="failed"} 1.0`，
+   演练后重启 api 清空计数；用例数 118 → 119；
 3. `app/metrics.py`：`PROMETHEUS_MULTIPROC_DIR` 指向不存在的目录时 `render_metrics()` 抛异常，
    `/metrics` 返回 500（配置错误暴露，影响有限）；
 4. `app/privacy.py`：`mask_pii()` 对非字符串（如 `123`）抛 `TypeError`，未做类型兜底；
