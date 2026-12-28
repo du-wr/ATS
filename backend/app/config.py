@@ -77,7 +77,9 @@ def validate_required_env() -> None:
     校验项：
     1. AUTH_MODE=jwt 时必须有 JWT_SECRET，否则签发的 token 无法校验；
     2. 生产环境必须使用 jwt 模式，禁止 X-User-Id 直连（该头可被任意伪造）；
-    3. 生产环境不允许开启 Mock，避免把模拟结果当成真实 AI 结论。
+    3. 生产环境不允许开启 Mock，避免把模拟结果当成真实 AI 结论；
+    4. 生产环境不允许开启故障注入（MOCK_AI_FAILURE），
+       否则所有 AI 调用都会直接失败，而且表面只表现为「降级」，很难被及时发现。
 
     任一条件不满足直接抛 RuntimeError，由进程启动失败暴露问题，
     而不是等到线上被攻击或产生错误结论才发现。
@@ -100,6 +102,13 @@ def validate_required_env() -> None:
         problems.append(
             "生产环境禁止开启 USE_MOCK_AI=true，"
             "否则会把模拟结果当作真实 AI 结论展示给业务方"
+        )
+
+    if IS_PRODUCTION and os.getenv("MOCK_AI_FAILURE", "false").strip().lower() == "true":
+        problems.append(
+            "生产环境禁止开启 MOCK_AI_FAILURE=true，"
+            "该开关是演练降级链路用的，会让所有 AI 调用直接失败；"
+            "演练结束后必须改回 false"
         )
 
     if problems:

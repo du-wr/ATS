@@ -64,7 +64,7 @@
 
 | 项 | 说明 |
 |---|---|
-| E1 CI | **已在远端真实跑通**（2026-12-28，GitHub Actions 首次运行）：ruff 0.2 分钟、pytest 0.7 分钟、镜像构建 4.1 分钟，三个 job 全部 success。仓库 https://github.com/du-wr/ATS ，流水线见 `.github/workflows/ci.yml`，未配置任何 Secret |
+| E1 CI | **已在远端真实跑通**（2026-12-28，GitHub Actions 首次运行）：ruff 0.2 分钟、pytest 0.7 分钟、镜像构建 4.1 分钟；后续新增「运维配置校验」job，现为 **4 个 job**（lint / test / ops-config / build）。仓库 https://github.com/du-wr/ATS ，流水线见 `.github/workflows/ci.yml`，未配置任何 Secret |
 | 告警通知 | 已接入 Alertmanager + 企业微信中转，用本机模拟企业微信端点实测通过（触发/恢复两种消息都收到）；**真实群机器人 webhook 未提供**，填入根 `.env` 的 `WECOM_WEBHOOK_URL` 并重建 alert-relay 即生效（步骤见 `OPERATIONS.md` 5.5） |
 | Sentry | 已加入 `sentry-sdk==2.20.0` 并用模拟 DSN 实测：事件真实送达、手机号/邮箱被掩码；**真实 DSN 未提供**，填入 `backend\.env` 后重建 api 即生效（步骤见 `OPERATIONS.md` 5.6） |
 | 慢查询阈值持久化 | 已运行时调至 1s，重启后回退 10s；持久化需改 `my.ini` 并重启 MySQL（需管理员权限） |
@@ -154,3 +154,34 @@
    用例数 121 → 129。
 
 > 以上 5 条补测发现已全部关闭；逐条修复时间、方式与实测数据见本节上文。
+
+---
+
+## 六、补充加固（2026-12-28 第二轮）
+
+### 6.1 生产环境禁止故障注入
+
+`MOCK_AI_FAILURE` 是演练降级链路用的运行时开关，原先只在代码里读取、启动阶段不校验。
+风险：生产误开后所有 AI 调用直接失败，界面上只表现为「已降级」，很难被及时发现。
+
+修复：`app/config.py` 的 `validate_required_env()` 增加一条规则——生产环境检测到
+`MOCK_AI_FAILURE=true` 直接启动失败，并提示"演练结束后必须改回 false"。
+
+验证：新增 `tests/test_config.py`（6 条：jwt 缺密钥、header 模式、USE_MOCK_AI、
+MOCK_AI_FAILURE、生产正常配置、开发环境放行），用例数 129 → 135。
+开发环境（`APP_ENV=development`）不受影响，本地演练照常可用。
+
+### 6.2 CI 增加运维配置校验（第 4 个 job）
+
+原先 `promtool`、`amtool`、`nginx -t`、`docker compose config` 只在本地手动跑过，
+配置写错要等部署时才发现。新增 `ops-config` job，push / PR 都执行：
+
+| 检查项 | 命令 | 本地实测 |
+|---|---|---|
+| 告警规则 | `promtool check rules alerts.yml` | `SUCCESS: 4 rules found` |
+| Alertmanager | `amtool check-config alertmanager.yml` | 通过（1 receivers） |
+| Nginx | `nginx -t`（现场生成自签证书 + `--add-host api:127.0.0.1`） | `test is successful` |
+| Compose | `docker compose --profile monitoring config --quiet`（占位环境变量 + 用模板复制 `.env`） | exit 0 |
+
+> Nginx 检查的两个前置条件不能省：`nginx.conf` 在启动期会解析 `api:8000` 域名、
+> 并读取证书文件，缺任一都会误报失败，所以用 `--add-host` 与临时自签证书规避。

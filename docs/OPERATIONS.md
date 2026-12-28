@@ -205,7 +205,7 @@ sum(rate(f2_ai_request_duration_seconds_sum[10m])) / sum(rate(f2_ai_request_dura
 > **告警演练**：临时把 `backend\.env` 的 `MOCK_AI_FAILURE=true` 打开并重启 api，
 > 每次 AI 分析都会记一次失败（耗时记 0，不影响延迟指标），10 分钟失败率会涨到 100%，
 > 可用来验证 `AiFailureRateHigh` 是否真的能推到群里。演练结束务必改回 `false` 并重启 api
-> （生产环境长期开着等于 AI 功能全挂）。
+> （生产环境该开关会被启动校验直接拦住，只能在开发/测试环境演练）。
 
 ### 5.5 告警通知（Alertmanager → 企业微信群）
 
@@ -404,8 +404,9 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 备份 | 定时任务 + 手动触发 | `Last Result: 0`，日志 7 表校验通过 |
 | 备份 | 恢复演练 | 临时库行数一致 |
 | 回归 | `ruff check app tests` | All checks passed |
-| 回归 | `pytest tests -q` | 116 passed（不连数据库，用临时 SQLite） |
-| 回归 | CI 工作流（推送后） | lint / test / build 三个 job 全绿 |
+| 回归 | `pytest tests -q` | 135 passed（不连数据库，用临时 SQLite） |
+| 回归 | CI 工作流（推送后） | lint / test / ops-config / build 四个 job 全绿 |
+| 运维配置 | `promtool check rules` / `amtool check-config` / `nginx -t` / `docker compose config` | 已在 CI 的 ops-config job 自动执行 |
 
 ---
 
@@ -423,5 +424,6 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 反代 | `nginx/nginx.conf` |
 | 压测 | `loadtest/locustfile.py`、`loadtest/run_loadtest.ps1`、`loadtest/mint_token.py` |
 | 规范 | `backend/ruff.toml` |
+| CI | `.github/workflows/ci.yml`（lint / test / ops-config / build） |
 | CI | `.github/workflows/ci.yml`（ruff / pytest / 镜像构建；远端仓库 https://github.com/du-wr/ATS ，push 即触发） |
 | 方案 | `docs/PRODUCTION_PLAN.md` |
