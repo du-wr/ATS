@@ -44,6 +44,21 @@ def get_extension(filename: str | None) -> str:
     return ext.lower()
 
 
+def _format_limit(limit: int) -> str:
+    """把字节上限格式化成给人看的文案
+
+    修复背景：原先固定用 `limit // 1024 // 1024` 取 MB，
+    限额小于 1MB 时会被整除成 0，提示变成「文件超过 0MB 限制」，
+    用户完全不知道真实上限（生产默认 10MB，只有调小限额做测试时才会踩到）。
+    """
+    if limit >= 1024 * 1024:
+        return f"{limit // (1024 * 1024)}MB"
+    if limit >= 1024:
+        # 向上取整：1.5KB 说成 2KB 比说成 1KB 更安全，不会让人误以为还有余量
+        return f"{(limit + 1023) // 1024}KB"
+    return f"{limit} 字节"
+
+
 async def read_limited(file: UploadFile, limit: int = MAX_UPLOAD_BYTES) -> bytes:
     """分块读取上传内容，累计超限立即中止
 
@@ -60,7 +75,7 @@ async def read_limited(file: UploadFile, limit: int = MAX_UPLOAD_BYTES) -> bytes
         if total > limit:
             raise HTTPException(
                 status_code=413,
-                detail=f"文件超过 {limit // 1024 // 1024}MB 限制",
+                detail=f"文件超过 {_format_limit(limit)} 限制",
             )
         chunks.append(chunk)
 

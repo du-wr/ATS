@@ -179,6 +179,38 @@ def test_read_limited_raises_413_when_over_limit():
     assert err.detail == "文件超过 1MB 限制"
 
 
+@pytest.mark.parametrize(
+    ("limit", "expected"),
+    [
+        (10 * 1024 * 1024, "10MB"),
+        (1024 * 1024, "1MB"),
+        (3 * 1024 * 1024, "3MB"),
+        (512 * 1024, "512KB"),
+        (1536, "2KB"),  # 1.5KB 向上取整，避免提示成 1KB 让人以为还有余量
+        (1024, "1KB"),
+        (100, "100 字节"),
+    ],
+)
+def test_format_limit_makes_human_readable_text(limit, expected):
+    """限额文案：≥1MB 用 MB，<1MB 用 KB / 字节
+
+    修复前固定整除成 MB，512KB 会显示成「文件超过 0MB 限制」。
+    """
+    assert upload_guard._format_limit(limit) == expected
+
+
+def test_read_limited_413_detail_never_says_zero_mb():
+    """小于 1MB 的限额不能提示成「0MB」，必须给出真实上限"""
+    over = b"a" * (1024 + 1)  # 1KB + 1 字节
+
+    with pytest.raises(HTTPException) as excinfo:
+        asyncio.run(upload_guard.read_limited(_upload(over), limit=1024))
+
+    assert excinfo.value.status_code == 413
+    assert excinfo.value.detail == "文件超过 1KB 限制"
+    assert "0MB" not in excinfo.value.detail
+
+
 def test_read_limited_raises_400_when_empty():
     """空文件返回 400，避免后续解析拿到空内容"""
     with pytest.raises(HTTPException) as excinfo:
