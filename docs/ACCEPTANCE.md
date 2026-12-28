@@ -141,5 +141,10 @@
    容器内实测：目录缺失 → `200` 且目录被创建；目录无法创建（`/proc/nope/prom`）→ `200`
    且已回退单进程；正常路径仍是多进程模式，`/metrics` 含 `f2_http_requests_total`。
    用例数 119 → 121；
-4. `app/privacy.py`：`mask_pii()` 对非字符串（如 `123`）抛 `TypeError`，未做类型兜底；
+4. **（2026-12-28 已修复）** 原问题：`mask_pii()` 只做 `if not text` 兜底、没有类型判断，
+   `mask_pii(123)` 会在 `re.sub` 处抛 `TypeError`，把日志与 Sentry 上报链路打断。
+   修复：`isinstance(text, str)` 前置判断，非字符串统一返回空字符串
+   （`None`/`0` 等原有行为不变），符合「脱敏是安全兜底，宁可控空也不抛异常」的定位。
+   容器内实测：`mask_pii(123)`/`mask_pii(None)` → `''`，正常文本仍正确掩码
+   `138****1234` / `z***@example.com`；用例数仍为 121（原断言抛错的用例改为断言返回空串）；
 5. `app/upload_guard.py`：限制小于 1MB 时提示文案为「超过 0MB」（生产默认 10MB 不受影响）。

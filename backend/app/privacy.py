@@ -17,9 +17,17 @@ _EMAIL_PATTERN = re.compile(
 
 
 def mask_pii(text: str) -> str:
-    """对文本中的手机号与邮箱做掩码脱敏"""
+    """对文本中的手机号与邮箱做掩码脱敏
+
+    非字符串输入（None / 数字 / bytes / 列表）统一返回空字符串：
+    本函数只用于处理日志与展示文本，调用方不该因为传进了奇怪类型就抛
+    TypeError 把整条链路打断——脱敏是安全兜底，宁可控空也不能崩。
+    """
+    # 先做类型判断：否则 123 这类「非空值」会直接进 re.sub 抛 TypeError
+    if not isinstance(text, str):
+        return ""
     if not text:
-        return text or ""
+        return ""
     masked = _PHONE_PATTERN.sub(r"\1****\2", text)
     masked = _EMAIL_PATTERN.sub(r"\1***\2", masked)
     return masked

@@ -3,14 +3,12 @@
 覆盖点：
 1. 单个手机号被掩码（保留前 3 位与后 4 位）
 2. 一个字符串里同时出现多个手机号 / 邮箱，全部被掩码
-3. 空字符串 / None 不崩溃；非字符串输入的实际行为（见 test_non_string_input）
+3. 空字符串 / None / 非字符串输入都不崩溃，统一返回空字符串（见 test_non_string_input_returns_empty_string）
 4. 幂等性：对已脱敏文本再次脱敏，结果不变
 
 隔离策略：
 本模块是纯函数工具，不依赖数据库、网络与大模型，
 因此无需 fixture 隔离，直接在进程内调用即可；断言全部比对具体字符串。
-已确认「非字符串输入会抛 TypeError」，属于实现层的行为，本文件按真实行为断言，
-问题证据写在测试注释与交付报告中，不修改业务代码。
 
 运行：
     cd backend
@@ -18,8 +16,6 @@
 """
 import os
 import sys
-
-import pytest
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BACKEND_DIR not in sys.path:
@@ -91,16 +87,15 @@ def test_empty_string_and_none_do_not_crash():
     assert mask_pii(0) == ""
 
 
-def test_non_string_input_raises_type_error():
-    """非字符串（非假值）输入的当前真实行为：抛 TypeError
+def test_non_string_input_returns_empty_string():
+    """非字符串输入不崩溃，统一返回空字符串
 
-    期望行为本应是不崩溃（任务要求），但 app/privacy.py 第 21-23 行只做了
-    `if not text` 兜底，没有类型判断，因此 int / bytes / list 会直接进入
-    re.sub 抛 TypeError。此处按真实行为断言，缺陷证据见交付报告。
+    修复前 app/privacy.py 只做了 `if not text` 兜底，没有类型判断，
+    int / bytes / list 会直接进 re.sub 抛 TypeError，把日志与上报链路打断。
+    现在的契约：脱敏是安全兜底，宁可控空也不抛异常。
     """
-    for value in (123, 1.5, ["13812341234"], b"13812341234"):
-        with pytest.raises(TypeError):
-            mask_pii(value)
+    for value in (123, 1.5, ["13812341234"], b"13812341234", {"phone": "13812341234"}):
+        assert mask_pii(value) == ""
 
 
 # ---------------------------------------------------------------------------
