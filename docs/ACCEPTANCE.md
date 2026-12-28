@@ -130,7 +130,16 @@
    `AiFailureRateHigh` 规则无法演练。修复：注入路径先记一次失败指标（耗时记 0，不污染延迟直方图）再抛错；
    容器内实测：注入后 `/metrics` 出现 `f2_ai_requests_total{provider="deepseek",result="failed"} 1.0`，
    演练后重启 api 清空计数；用例数 118 → 119；
-3. `app/metrics.py`：`PROMETHEUS_MULTIPROC_DIR` 指向不存在的目录时 `render_metrics()` 抛异常，
-   `/metrics` 返回 500（配置错误暴露，影响有限）；
+3. **（2026-12-28 已修复）** 原问题：`PROMETHEUS_MULTIPROC_DIR` 指向不存在目录时
+   `render_metrics()` 抛 `ValueError`，`/metrics` 返回 500。
+   深入排查后发现影响更大：prometheus_client 在**第一次创建带标签子指标**时就去开目录里的
+   mmap 文件，所以目录不可用时其实是**每一次计数都抛错**（中间件里），所有接口都会 500；
+   而且它在 import 时就按环境变量选定多进程实现，import 后再清变量会报 `TypeError`。
+   修复：`_prepare_multiproc_dir()` 在 import prometheus_client **之前**执行——
+   目录缺失则创建，创建失败则清掉环境变量回退单进程并打一次 WARNING；
+   `render_metrics()` 另加运行时兜底（目录被抓走/不可读时也回退，不返回 500）。
+   容器内实测：目录缺失 → `200` 且目录被创建；目录无法创建（`/proc/nope/prom`）→ `200`
+   且已回退单进程；正常路径仍是多进程模式，`/metrics` 含 `f2_http_requests_total`。
+   用例数 119 → 121；
 4. `app/privacy.py`：`mask_pii()` 对非字符串（如 `123`）抛 `TypeError`，未做类型兜底；
 5. `app/upload_guard.py`：限制小于 1MB 时提示文案为「超过 0MB」（生产默认 10MB 不受影响）。

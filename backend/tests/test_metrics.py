@@ -6,7 +6,8 @@
    f2_ai_requests_total / f2_ai_request_duration_seconds）；
 2. 计数自增、直方图观测后能反映到输出（用标签差值断言，避免进程内单例互相污染）；
 3. METRICS_ENABLED=false 时完全不采集；
-4. PROMETHEUS_MULTIPROC_DIR 分支：目录存在但无数据时输出空体，目录不存在时报错；
+4. PROMETHEUS_MULTIPROC_DIR 分支：目录存在但无数据时输出空体；
+   目录不存在时回退到单进程指标并只告警一次（不再抛错导致 /metrics 500）；
 5. provider_label 只产出少量固定取值，控制标签基数。
 
 隔离策略：
@@ -18,6 +19,7 @@
     cd backend
     .\\venv\\Scripts\\python.exe -m pytest tests/test_metrics.py -v
 """
+import logging
 import os
 import sys
 
@@ -184,15 +186,64 @@ def test_render_metrics_with_multiproc_dir_returns_empty_body(tmp_path, monkeypa
     assert content_type == "text/plain; version=0.0.4; charset=utf-8"
 
 
-def test_render_metrics_with_missing_multiproc_dir_raises(tmp_path, monkeypatch):
-    """多进程目录不存在时明确报错，避免静默返回空指标"""
+def test_render_metrics_with_missing_multiproc_dir_falls_back(tmp_path, monkeypatch, caplog):
+    """多进程目录不存在时回退到单进程指标并打一次 WARNING，不能抛错
+
+    修复前这里会抛 ValueError，导致 /metrics 返回 500 —— 监控端点自己挂掉，
+    是最难排查的一类故障。现在要求：不抛异常、至少返回本进程指标、只告警一次。
+    """
     missing_dir = tmp_path / "not-exist-dir"
     monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(missing_dir))
+    monkeypatch.setattr(metrics, "_multiproc_warned", False)
+    # 造一条本进程样本，用于证明回退后的 registry 确实有数据
+    metrics.observe_http("GET", "/unit-metrics-missing-dir", 200, 0.001)
 
-    with pytest.raises(ValueError) as exc_info:
+    with caplog.at_level(logging.WARNING, logger="app.metrics"):
+        body, content_type = metrics.render_metrics()
+
+    assert content_type == "text/plain; version=0.0.4; charset=utf-8"
+    assert 'path="/unit-metrics-missing-dir"' in body.decode("utf-8")
+    first_round = [
+        record for record in caplog.records if "PROMETHEUS_MULTIPROC_DIR" in record.getMessage()
+    ]
+    assert len(first_round) == 1
+    assert first_round[0].levelno == logging.WARNING
+
+    # 只告警一次：Prometheus 每 15 秒抓一次，重复打日志会盖住真正的问题
+    with caplog.at_level(logging.WARNING, logger="app.metrics"):
         metrics.render_metrics()
+    all_warnings = [
+        record for record in caplog.records if "PROMETHEUS_MULTIPROC_DIR" in record.getMessage()
+    ]
+    assert len(all_warnings) == 1
 
-    assert "PROMETHEUS_MULTIPROC_DIR" in str(exc_info.value)
+
+def test_prepare_multiproc_dir_creates_missing_dir(tmp_path, monkeypatch):
+    """目录缺失时在定义指标前自动创建，避免第一次计数抛 FileNotFoundError"""
+    target = tmp_path / "prom-multiproc"
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(target))
+
+    metrics._prepare_multiproc_dir()
+
+    assert target.is_dir()
+    # 创建成功时环境变量必须保留，否则会误退回单进程模式
+    assert os.environ["PROMETHEUS_MULTIPROC_DIR"] == str(target)
+
+
+def test_prepare_multiproc_dir_falls_back_when_creation_fails(tmp_path, monkeypatch, caplog):
+    """创建失败（父路径是普通文件）时清掉环境变量并告警，退回单进程模式
+
+    宁可指标口径变小，也不能让每次计数都抛错把接口打成 500。
+    """
+    blocker = tmp_path / "blocker"
+    blocker.write_text("x", encoding="utf-8")
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(blocker / "prom-multiproc"))
+
+    with caplog.at_level(logging.WARNING, logger="app.metrics"):
+        metrics._prepare_multiproc_dir()
+
+    assert "PROMETHEUS_MULTIPROC_DIR" not in os.environ
+    assert any("PROMETHEUS_MULTIPROC_DIR" in record.getMessage() for record in caplog.records)
 
 
 def test_render_metrics_ignores_multiproc_env_when_unset(monkeypatch):

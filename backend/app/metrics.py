@@ -8,7 +8,8 @@
    开启 PROMETHEUS_MULTIPROC_DIR 后，各 worker 把计数写到共享内存映射文件，
    抓取时由 MultiProcessCollector 汇总，数字才是全局的。
    注意：该环境变量必须在 import prometheus_client 之前设置好（Dockerfile 里设），
-   且目录必须已存在。
+   且目录必须已存在（容器启动脚本会创建并清空）；万一目录缺失或不可读，
+   render_metrics 会回退为单进程指标并打一次 WARNING，不让 /metrics 直接 500。
 
 2. 不用 Summary
    multiprocess 模式不支持 Summary。分位数在 PromQL 侧用
@@ -19,10 +20,52 @@
    否则 /api/candidates/1、/2、/3…… 每个 id 都生成一条时间序列，把监控打爆。
    未匹配到路由（404）统一记为 unmatched。
 """
+import logging
 import os
 from urllib.parse import urlparse
 
-from prometheus_client import (
+# 多进程目录不可用时的告警只打一次：Prometheus 每 15 秒抓取一次，
+# 每次都打会把日志刷满，反而盖住真正的问题
+_multiproc_warned = False
+_logger = logging.getLogger(__name__)
+
+
+def _prepare_multiproc_dir() -> None:
+    """确保多进程指标目录可用（必须在 import prometheus_client 之前调用）
+
+    坑点有两层：
+    1. prometheus_client 在 **import 时**就根据 PROMETHEUS_MULTIPROC_DIR
+       决定用多进程还是单进程实现（values.ValueClass）。import 之后再删环境变量，
+       它仍会按多进程实现去 open 目录，反而报 TypeError: not NoneType —— 接口全挂。
+       所以这个函数必须放在 import prometheus_client 之前。
+    2. 目录不存在时，报错点不在 /metrics，而在「第一次创建带标签的子指标」，
+       也就是中间件里的每一次计数 —— 后果是**所有请求 500**。
+
+    处理策略：
+      1. 目录不存在就创建（正常启动由 Dockerfile / gunicorn_conf 负责，这里兜底）；
+      2. 创建失败（权限、父路径是文件等）就清掉环境变量再 import，
+         退回单进程模式并打 WARNING：宁可指标口径变小，也不能让接口挂掉。
+    """
+    path = os.environ.get("PROMETHEUS_MULTIPROC_DIR")
+    if not path or os.path.isdir(path):
+        return
+    try:
+        os.makedirs(path, exist_ok=True)
+    except OSError as exc:
+        os.environ.pop("PROMETHEUS_MULTIPROC_DIR", None)
+        _logger.warning(
+            "PROMETHEUS_MULTIPROC_DIR=%s 无法创建（%s），已回退为单进程指标；"
+            "多 worker 下计数将只反映单个进程",
+            path,
+            exc,
+        )
+
+
+_prepare_multiproc_dir()
+
+# 注意：本 import 必须在上面的目录准备之后（E402），
+# 否则 prometheus_client 会按不可用的多进程目录初始化
+from prometheus_client import (  # noqa: E402
     CONTENT_TYPE_LATEST,
     REGISTRY,
     CollectorRegistry,
@@ -100,10 +143,40 @@ def render_metrics() -> tuple[bytes, str]:
 
     配置了 PROMETHEUS_MULTIPROC_DIR 时汇总所有 worker 的数据，
     否则（本地单进程开发）直接输出默认 registry。
+
+    目录缺失/不可读时的处理（2026-12-28 修复）：
+    原先会把 MultiProcessCollector 抛出的 ValueError 直接冒到路由，
+    导致 /metrics 返回 500 —— 监控端点自己挂了，反而是最难排查的故障。
+    现在改为：打一条 WARNING（每个进程只打一次）并回退到进程内 registry，
+    保证 /metrics 至少还能返回本进程的指标，监控不会整块失联。
     """
-    if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+    global _multiproc_warned
+
+    multiproc_dir = os.environ.get("PROMETHEUS_MULTIPROC_DIR")
+    if multiproc_dir:
+        if not os.path.isdir(multiproc_dir):
+            if not _multiproc_warned:
+                _multiproc_warned = True
+                _logger.warning(
+                    "PROMETHEUS_MULTIPROC_DIR=%s 不存在或不是目录，"
+                    "已回退为单进程指标（多 worker 下计数将只反映当前进程）",
+                    multiproc_dir,
+                )
+            return generate_latest(REGISTRY), CONTENT_TYPE_LATEST
+
         registry = CollectorRegistry()
-        multiprocess.MultiProcessCollector(registry)
-    else:
-        registry = REGISTRY
-    return generate_latest(registry), CONTENT_TYPE_LATEST
+        try:
+            multiprocess.MultiProcessCollector(registry)
+        except (ValueError, OSError) as exc:
+            # 目录存在但不可读（权限、被清理等）同样回退，避免监控端点 500
+            if not _multiproc_warned:
+                _multiproc_warned = True
+                _logger.warning(
+                    "PROMETHEUS_MULTIPROC_DIR=%s 不可用（%s），已回退为单进程指标",
+                    multiproc_dir,
+                    exc,
+                )
+            return generate_latest(REGISTRY), CONTENT_TYPE_LATEST
+        return generate_latest(registry), CONTENT_TYPE_LATEST
+
+    return generate_latest(REGISTRY), CONTENT_TYPE_LATEST
