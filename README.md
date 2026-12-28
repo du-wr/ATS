@@ -134,6 +134,15 @@ RATE_LIMIT_LOGIN=5
 # ---------- CORS 白名单（阶段一新增）----------
 # 逗号分隔；为空时只允许本地 5500 端口
 CORS_ALLOW_ORIGINS=
+
+# ---------- 可观测（阶段三新增）----------
+# 日志级别：DEBUG / INFO / WARNING / ERROR
+LOG_LEVEL=INFO
+# 指标开关；生产由 Prometheus 抓 /metrics，不需要就设 false
+METRICS_ENABLED=true
+# 错误上报（可选）：不填则不启用，填了会做 PII 二次掩码后上报
+SENTRY_DSN=
+SENTRY_TRACES_SAMPLE_RATE=0.0
 ```
 
 > 完整的脱敏模板见 [.env.example](file:///d:/35174/Desktop/F2-MVP/backend/.env.example)，可直接复制。
@@ -304,6 +313,11 @@ python serve.py
    └──────────────┘   └──────────────────┘
 ```
 
+> 上图是**本地开发**拓扑。生产环境在浏览器与 FastAPI 之间多一层 Nginx
+> （443/HTTPS、托管前端、`/api/*` 反代到 api），数据库换成 MySQL，
+> 另加 Prometheus + Alertmanager 做指标与告警，详见
+> [docs/OPERATIONS.md](file:///d:/35174/Desktop/F2-MVP/docs/OPERATIONS.md) 第一节。
+
 ### 5.2 AI 分析这一条的详细流程
 
 以「对候选人 X 分析职位 Y」为例：
@@ -353,13 +367,21 @@ python serve.py
 F2-MVP/
 ├── backend/                         后端
 │   ├── app/
-│   │   ├── main.py                  FastAPI 入口：建表、配 CORS、注册路由
-│   │   ├── database.py              数据库连接（支持环境变量覆盖路径，给 Docker 用）
+│   │   ├── main.py                  入口：配置校验、Sentry、中间件、路由注册
+│   │   ├── config.py                环境变量与启动校验（生产禁用 header 模式/Mock/故障注入）
+│   │   ├── database.py              数据库连接（SQLite / MySQL + 连接池）
 │   │   ├── models.py                6 张数据库表的定义
 │   │   ├── schemas.py               请求/响应格式校验（Pydantic）
 │   │   ├── deps.py                  身份解析 get_current_user + 角色拦截 require_role
+│   │   ├── security.py              bcrypt 密码哈希 + JWT 签发/校验
 │   │   ├── privacy.py               脱敏工具：手机号/邮箱掩码、摘要截断
+│   │   ├── upload_guard.py          上传加固：扩展名/魔数校验 + 分块读取限额
+│   │   ├── rate_limit.py            进程内滑动窗口限流（按用户/接口）
+│   │   ├── middleware.py            请求上下文（X-Request-Id）+ 访问日志 + 安全响应头
+│   │   ├── logging_config.py        JSON 结构化日志
+│   │   ├── metrics.py               Prometheus 指标（多 worker 汇总）
 │   │   ├── routers/
+│   │   │   ├── auth.py              登录 / 当前用户 / 改密码
 │   │   │   ├── jobs.py              职位接口（增删改查）
 │   │   │   ├── candidates.py        候选人接口 + 简历文件解析 + 结构化抽取
 │   │   │   └── screening.py         AI 分析 + 人工复核（项目核心）
@@ -367,30 +389,29 @@ F2-MVP/
 │   │       ├── ai_service.py        大模型调用、Prompt 模板、Mock 降级
 │   │       ├── extractor.py         从简历抽姓名/公司/年限/技能
 │   │       └── resume_parser.py     PDF / Word / 图片 → 纯文本
+│   ├── alembic/                     数据库迁移（替代手写 migrate.py）
+│   ├── scripts/                     建库/建管理员/备份/恢复/数据库巡检
+│   ├── tests/                       135 条 pytest 用例 + 3 个效果评估脚本
 │   ├── knowledge_base.json          企业岗位知识库（RAG 用的标准库）
-│   ├── migrate.py                   数据库迁移脚本（补字段、建新表）
-│   ├── run.py                       启动脚本（uvicorn + 热重载）
-│   ├── requirements.txt             Python 依赖清单
-│   ├── .env                         环境变量（含密钥，不要提交到 git）
+│   ├── run.py                       本地开发启动（uvicorn 热重载）
+│   ├── gunicorn_conf.py             生产启动配置（多 worker、超时、日志）
 │   ├── Dockerfile                   容器镜像构建文件
-│   ├── .dockerignore                构建镜像时忽略的文件
-│   ├── tests/
-│   │   ├── test_api.py              3 条 Pytest 自动化测试
-│   │   ├── eval_resume_parser.py        简历解析评估（干净样本 20 份）
-│   │   ├── eval_resume_parser_hard.py   简历解析评估（劣化难样本 27 份）
-│   │   ├── eval_ai_consistency.py       AI 结论 vs 人工标注 一致性评估
-│   │   └── ai_consistency_report.json   一致性评估结果（可审计）
-│   ├── test_permission_matrix.ps1   权限矩阵验收脚本（15 项检查）
-│   └── test_privacy_fallback.ps1    隐私 + 兜底验收脚本（23 项检查）
+│   └── requirements.txt             Python 依赖清单（含安全下限说明）
 │
 ├── frontend/                        前端（纯静态，无需构建）
-│   ├── index.html                   页面结构：两个标签页 + 报告弹窗
-│   ├── app.js                       所有交互逻辑
-│   ├── style.css                    样式
-│   └── serve.py                     静态服务器（修中文乱码 + 禁缓存）
+│   ├── index.html / app.js / style.css
+│   └── serve.py                     本地静态服务器（修中文乱码 + 禁缓存）
 │
-├── docker-compose.yml               一键容器化启动
-├── .gitignore                       忽略 .env、数据库文件、虚拟环境
+├── nginx/nginx.conf                 反向代理 + HTTPS + 前端托管 + 文档路径 404
+├── prometheus/                      抓取配置 + 4 条告警规则
+├── alerting/relay.py                Alertmanager → 企业微信 消息中转（纯标准库）
+├── loadtest/                        压测脚本（locust + token 生成 + 一键运行）
+├── docs/
+│   ├── PRODUCTION_PLAN.md           生产化方案（设计）
+│   ├── OPERATIONS.md                运维手册（部署/巡检/故障/密钥轮换）
+│   └── ACCEPTANCE.md                上线验收记录（含偏差与修复证据）
+├── .github/workflows/ci.yml         CI：规范 / 单测 / 运维配置校验 / 镜像构建
+├── docker-compose.yml               生产编排（api + nginx，MySQL 与监控按 profile 启用）
 └── README.md                        本文档
 ```
 
@@ -401,6 +422,7 @@ F2-MVP/
 | `routers` 和 `services` 有什么区别？ | `routers` 是对外的门面（管 HTTP、管鉴权），`services` 是干活的（管调模型、管解析），这样业务逻辑能被复用和单测 |
 | `models.py` 和 `schemas.py` 都是定义数据结构？ | `models.py` 定义**数据库怎么存**，`schemas.py` 定义**接口怎么传**。两者故意分开，避免数据库字段变化时把接口搞崩 |
 | 前端为什么不用 Vue/React？ | 这个体量用原生 JS 最轻，改起来也不绕。少一层构建工具，新人看得懂 |
+| 本地开发和生产部署的结构一样吗？ | 不一样。生产额外有 Nginx(443)、gunicorn 多 worker、MySQL、Prometheus/Alertmanager，见 [docs/OPERATIONS.md](file:///d:/35174/Desktop/F2-MVP/docs/OPERATIONS.md) 第一、二节 |
 
 ---
 
@@ -525,7 +547,15 @@ AI 说"我给你返回 JSON 了"，但实际可能：
 
 ## 八、接口清单
 
-所有接口都在 `http://127.0.0.1:8000` 下。
+所有接口都在 `http://127.0.0.1:8000` 下（生产经 Nginx 走 `https://<域名>/api/...`）。
+
+### 认证
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| POST | `/api/auth/login` | 匿名 | 账号密码登录，返回 Bearer 令牌（默认 2 小时） |
+| GET | `/api/auth/me` | 已登录 | 当前用户信息 |
+| POST | `/api/auth/change-password` | 已登录 | 改密码（需旧密码） |
 
 ### 职位
 
@@ -544,23 +574,40 @@ AI 说"我给你返回 JSON 了"，但实际可能：
 | GET | `/api/candidates/` | 所有人 | 列表（返回的简历只有前 100 字，已脱敏） |
 | GET | `/api/candidates/{id}` | 所有人 | 详情 |
 | POST | `/api/candidates/` | HR | 提交候选人 |
-| POST | `/api/candidates/parse-resume` | HR | 上传简历文件 → 返回文本 + 自动填充字段 |
+| POST | `/api/candidates/parse-resume` | HR | 上传简历文件 → 返回文本 + 自动填充字段（限 10MB，校验扩展名+魔数） |
 | POST | `/api/candidates/{id}/extract` | HR | 调大模型抽结构化字段（姓名/年限/技能/公司） |
 
 ### 筛选（核心）
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| POST | `/api/screening/analyze` | HR | 触发 AI 分析 |
+| POST | `/api/screening/analyze` | HR | 触发 AI 分析（限流 10 次/窗口，重复分析返回 400） |
 | POST | `/api/screening/review` | HR | 提交人工复核结论 |
+| GET | `/api/screening/results` | 所有人 | 全部筛选结果 |
+| GET | `/api/screening/results/{candidate_id}` | 所有人 | 某候选人的结果 |
 
-### 所有接口都需要带身份头
+### 系统端点
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/` | 存活与版本信息 |
+| GET | `/health` | 存活探针（只看进程，不查数据库） |
+| GET | `/ready` | 就绪探针（数据库不可用返回 503，**不要重启**，先查库） |
+| GET | `/metrics` | Prometheus 指标（生产不对外暴露，仅容器网络内可见） |
+
+### 身份怎么带
+
+两种模式（由 `AUTH_MODE` 决定）：
 
 ```http
+# header 模式（仅开发/演示）
 X-User-Id: 1
+
+# jwt 模式（生产强制）
+Authorization: Bearer <登录返回的 token>
 ```
 
-不带这个头，或者 ID 对不上数据库里的用户，会直接返回 403。
+不带身份或身份无效：`header` 模式返回 403，`jwt` 模式返回 401。
 
 ### 快速试一下（PowerShell）
 
@@ -568,8 +615,13 @@ X-User-Id: 1
 # 健康检查
 Invoke-RestMethod http://127.0.0.1:8000/
 
-# 查职位列表
+# 查职位列表（开发环境 header 模式）
 Invoke-RestMethod http://127.0.0.1:8000/api/jobs/ -Headers @{ "X-User-Id" = "1" }
+
+# 生产环境先登录拿 token，再调接口
+$login = Invoke-RestMethod -Method Post -Uri "https://127.0.0.1/api/auth/login" `
+  -ContentType "application/json" -Body '{"username":"hr01","password":"你的密码"}'
+curl.exe -sk -H "Authorization: Bearer $($login.access_token)" https://127.0.0.1/api/jobs/
 
 # 以 HR 身份触发一次 AI 分析
 Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/screening/analyze" `
@@ -584,7 +636,8 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/screening/analyze
 
 > 中文乱码小坑：PowerShell 5 的 `Invoke-RestMethod` 会用 ISO-8859-1 解码中文响应。
 > 如果返回值中文变乱码，改用 `Invoke-WebRequest` 取 `.Content` 再 `[System.Text.Encoding]::UTF8.GetString()`，
-> 或者直接在浏览器打开 `http://127.0.0.1:8000/docs` 用 FastAPI 自带的交互文档。
+> 或者开发环境直接在浏览器打开 `http://127.0.0.1:8000/docs` 用 FastAPI 自带的交互文档
+> （生产环境 `/docs` 已关闭并返回 404）。
 
 ---
 
@@ -754,20 +807,44 @@ cd d:\35174\Desktop\F2-MVP\backend
 
 ```powershell
 cd d:\35174\Desktop\F2-MVP\backend
-.\venv\Scripts\python.exe -m pytest tests/test_api.py -v
+.\venv\Scripts\python.exe -m pytest tests -q          # 全部 135 条，约 13 秒
+.\venv\Scripts\python.exe -m pytest tests -q --cov=app --cov-report=term-missing   # 附带覆盖率
 ```
 
-3 条用例：
+按模块分布（共 **135 条**，全部不连数据库、不联网、不调真实大模型）：
 
-| 用例 | 验证什么 |
-|---|---|
-| `test_interviewer_cannot_create_job` | 面试官创建职位会 403 |
-| `test_ai_analysis_success_with_mock` | Mock 模式下 AI 分析成功返回 |
-| `test_ai_failure_returns_degraded_and_logs_fail` | AI 失败时返回降级 + 落 FAIL 日志 |
+| 测试文件 | 条数 | 验证什么 |
+|---|---|---|
+| `test_api.py` | 3 | 接口主流程、权限拦截、AI 降级 |
+| `test_auth.py` | 7 | 登录、令牌、改密码流程 |
+| `test_config.py` | 6 | 启动校验：jwt 缺密钥、生产禁 header/Mock/故障注入 |
+| `test_privacy.py` | 9 | 手机号/邮箱掩码、幂等、非字符串兜底 |
+| `test_upload_guard.py` | 31 | 扩展名/魔数校验、伪装文件、413 限额与提示文案 |
+| `test_rate_limit.py` | 8 | 滑动窗口、429 + `Retry-After`、按用户隔离 |
+| `test_security.py` | 10 | bcrypt、token 往返、篡改/过期拒绝 |
+| `test_extractor.py` | 18 | AI JSON 解析、重试、字段归一化 |
+| `test_ai_service.py` | 17 | Mock/真实分支、失败指标、Prompt 脱敏 |
+| `test_middleware.py` | 12 | `X-Request-Id` 透传、500 兜底、安全响应头、访问日志 |
+| `test_metrics.py` | 14 | 指标格式、计数递增、多进程目录异常回退 |
+
+覆盖率现状：**75%**（1344 条语句）。核心逻辑模块 100%；主要盲区是 routers 的接口级用例
+与 `resume_parser`（需要样例文件）。完整表格与补测建议见
+[docs/ACCEPTANCE.md](file:///d:/35174/Desktop/F2-MVP/docs/ACCEPTANCE.md) 第七节。
 
 **重要设计**：测试用临时数据库（`tmp_path`）+ 依赖覆盖，**不会污染你的 `recruitment.db`**。
 
-### 2. 验收脚本（PowerShell）—— 验证业务规则
+### 2. 持续集成（GitHub Actions）—— 每次提交自动跑
+
+推送后自动执行 4 个 job（配置见 `.github/workflows/ci.yml`）：
+
+| job | 内容 | 典型耗时 |
+|---|---|---|
+| 代码规范 | `ruff check app tests` + Alertmanager 中转脚本 | 约 15 秒 |
+| 单元测试 | `pytest tests -q` | 约 45 秒 |
+| 运维配置校验 | `promtool check rules`、`amtool check-config`、`nginx -t`、`docker compose config` | 约 20 秒 |
+| 镜像构建 | 构建后端镜像 + 容器内导入冒烟（仅主分支） | 约 4 分钟（依赖不变时） |
+
+### 3. 验收脚本（PowerShell）—— 验证业务规则
 
 ```powershell
 cd d:\35174\Desktop\F2-MVP\backend
@@ -778,7 +855,7 @@ cd d:\35174\Desktop\F2-MVP\backend
 这两个脚本会**自己起临时服务**（用不同端口），跑完自动清理。
 它们不只断言状态码，还会对比"操作前后数据有没有变"，以此证明越权真的被拦住了。
 
-### 3. 效果评估脚本 —— 量化效果
+### 4. 效果评估脚本 —— 量化效果
 
 ```powershell
 # 简历解析能力（干净样本 20 份）
@@ -809,64 +886,81 @@ cd d:\35174\Desktop\F2-MVP\backend
 
 ## 十二、用 Docker 部署
 
+生产编排一共 5 个服务，默认只起 2 个（api + nginx），其余按需用 profile 打开：
+
+| 服务 | 容器名 | 端口 | 何时启动 |
+|---|---|---|---|
+| api | `f2-mvp-api` | 8000（**不映射宿主机**，仅 Nginx 可达） | 默认 |
+| nginx | `f2-mvp-nginx` | 80 / 443 | 默认 |
+| mysql | `f2-mvp-mysql` | 3306 | `--profile with-mysql`（默认连宿主 MySQL） |
+| prometheus | `f2-mvp-prometheus` | 127.0.0.1:9090 | `--profile monitoring` |
+| alertmanager | `f2-mvp-alertmanager` | 127.0.0.1:9093 | `--profile monitoring` |
+| alert-relay | `f2-mvp-alert-relay` | 内部 9099 | `--profile monitoring` |
+
 ### 12.1 前提
 
-- 装好 Docker Desktop，并确认它正在运行（托盘图标是绿的）
-- 在 `backend` 目录准备好 `.env`
+- Docker Desktop 已启动
+- 两处配置（都被 `.gitignore` 忽略）：
+  - 项目根 `.env`：`MYSQL_APP_PASSWORD`、`MYSQL_ROOT_PASSWORD`、`WECOM_WEBHOOK_URL`（可选）
+  - `backend/.env`：`JWT_SECRET`、`LLM_API_KEY`、`DATABASE_URL` 等
+- HTTPS 证书放到 `nginx/certs/{fullchain.pem,privkey.pem}`（内网可自签）
 
 ### 12.2 启动
 
 ```powershell
 cd d:\35174\Desktop\F2-MVP
-docker compose up -d --build
+
+# 建库与账号（仅首次；宿主 MySQL 模式）
+mysql -uroot -p < backend\scripts\init_mysql.sql
+
+# 构建并启动（容器启动时自动执行 alembic upgrade head）
+docker compose build api
+docker compose up -d
+
+# 完整容器化（MySQL 也进容器，生产推荐）
+docker compose --profile with-mysql up -d --build
+
+# 需要监控与告警时再叠加
+docker compose --profile monitoring up -d
 ```
 
 ### 12.3 验证
 
 ```powershell
-docker compose ps                                    # 状态应为 healthy
-Invoke-RestMethod http://127.0.0.1:8000/             # 应返回 status: ok
+docker compose ps                                                     # api 应为 healthy
+curl.exe -sk https://127.0.0.1/health                                 # {"status":"ok"}
+curl.exe -sk https://127.0.0.1/ready                                  # {"status":"ready",...}
+curl.exe -sk -o NUL -w "%{http_code}`n" https://127.0.0.1/api/jobs/    # 401，说明鉴权生效
+curl.exe -sk -o NUL -w "%{http_code}`n" https://127.0.0.1/docs         # 404，生产已关闭文档
 ```
 
-### 12.4 数据存在哪
-
-`docker-compose.yml` 里做了目录挂载：
-
-```yaml
-volumes:
-  - ./data:/app/data
-environment:
-  DB_PATH: /app/data/app.db
-```
-
-也就是说：**容器里的数据库文件被映射到宿主机 `F2-MVP\data\app.db`**。
-容器删了重建，数据还在。
-
-> 为什么挂目录而不是直接挂文件？
-> 因为宿主机上如果 `app.db` 文件不存在，Docker 会自动创建一个**同名目录**，然后容器启动就失败。
-> 挂目录 + 环境变量指定路径，第一次启动也不会出问题。
-
-### 12.5 一个必须知道的坑
-
-**容器和你本地的数据库是两套数据。**
-
-| 你访问的地址 | 连的是哪个库 |
-|---|---|
-| 宿主机直接跑 `run.py` → `127.0.0.1:8000` | `backend/recruitment.db` |
-| 容器映射出来 → `localhost:8000` | `data/app.db` |
-
-如果宿主机后端和容器同时占 8000 端口，会冲突。Windows 通常优先命中宿主机进程，
-所以你会看到"容器在跑，但数据是本地库的"。
-
-解决办法：验证容器时先停掉本地 `run.py`。
-
-### 12.6 容器里初始化用户
-
-新建的容器数据库是空的，`users` 表没有记录，所有请求都会 403。需要先插两个用户：
+### 12.4 建管理员账号
 
 ```powershell
-docker compose exec -T api python -c "from app.database import SessionLocal; from app import models; db=SessionLocal(); db.add_all([models.User(username='hr_demo', display_name='HR演示', role='HR'), models.User(username='interviewer_demo', display_name='面试官演示', role='INTERVIEWER')]); db.commit(); print('done')"
+cd backend
+.\venv\Scripts\python.exe scripts\init_admin.py    # 交互式，密码不回显
 ```
+
+### 12.5 数据存在哪
+
+| 数据 | 位置 | 说明 |
+|---|---|---|
+| MySQL 数据（容器模式） | `./data/mysql` | 容器删了重建，数据还在 |
+| 应用上传/临时文件 | `./data/app` → 容器 `/app/data` | 命名卷与目录二选一，当前是目录挂载 |
+| Prometheus 指标 | 命名卷 `prometheus_data` | 保留 15 天 |
+| 备份文件 | `backend/backups/*.sql` | 每日 02:00 计划任务自动执行，保留 7 天 |
+
+### 12.6 一个必须知道的坑
+
+**容器和宿主机本地跑的数据库是两套数据。**
+
+| 你访问的方式 | 连的是哪个库 |
+|---|---|
+| 宿主机 `run.py` → `127.0.0.1:8000` | `backend/recruitment.db`（SQLite）或 `.env` 里的 `DATABASE_URL` |
+| 容器经 Nginx → `https://127.0.0.1/` | compose 注入的 MySQL 库 |
+
+排查"为什么数据不对"时先确认自己连的是哪一套。容器模式下 api 不再映射 8000 端口，
+宿主机进程与容器不会抢端口；本地调试仍然用 8000。
 
 ---
 
@@ -983,9 +1077,24 @@ MODEL_NAME=模型名
 
 基于 OpenAI 兼容协议做抽象，通义千问 ↔ DeepSeek 改配置即可切换，业务代码零改动。
 
-### 6. 测试与量化
+### 6. 可观测性工程
 
-- 3 条 Pytest（隔离数据库，不污染业务数据）
+不只"打日志"，而是三件套：
+
+- **指标**：Prometheus 采集 4 类指标（请求数/耗时/错误率/AI 失败率），多 worker 计数合并
+- **告警**：4 条规则（AI 失败率、5xx 比例、P95 延迟、目标失联），经 Alertmanager 去重后推送到企业微信群
+- **追踪**：每个请求带 `X-Request-Id`，500 响应也会返回该 id，凭 id 可在 JSON 日志里定位完整调用链
+
+### 7. 交付工程化
+
+- **CI**：4 个 job（规范 / 单测 / 运维配置校验 / 镜像构建），配置写错在 PR 阶段就报
+- **测试**：135 条 pytest（覆盖率 75%）+ 15 项权限矩阵 + 23 项隐私兜底 + 两类效果评估集
+- **依赖治理**：`pip-audit` 扫描，把 starlette 等依赖的 16 条漏洞清零（残留 1 条无修复版本的传递依赖，已记录风险判定）
+- **运维手册**：部署、巡检、备份恢复、告警演练、密钥轮换、故障处理全部成文
+
+### 8. 测试与量化
+
+- 135 条 Pytest（隔离数据库，不污染业务数据），覆盖率 75%
 - 15 项权限矩阵 + 23 项隐私兜底验收脚本
 - 47 份简历解析评估集 + 60 项 AI 一致性标注集
 
@@ -993,16 +1102,18 @@ MODEL_NAME=模型名
 
 ## 附：一句提醒
 
-这个项目目前是**单机演示定位**，有几处是刻意简化过的：
+这个项目当前是**单机生产可用**定位：安全底线、数据、部署、可观测、工程化五块都已落地
+（详见 [docs/ACCEPTANCE.md](file:///d:/35174/Desktop/F2-MVP/docs/ACCEPTANCE.md)）。
+仍有几处刻意简化，面试被问到时主动说出来比被追问更好：
 
-| 简化点 | 生产环境应该怎么做 |
+| 简化点 | 生产进一步的做法 |
 |---|---|
-| 身份靠 `X-User-Id` 头 | 换成 JWT / OAuth2 + 密码登录 |
-| SQLite 单文件数据库 | 换 PostgreSQL / MySQL |
+| 限流是进程内计数 | 多 worker 下实际阈值约为配置 × worker 数，可换 Redis 共享计数 |
+| token 存 localStorage | 有 XSS 窃取风险，可升级为 httpOnly Cookie + CSRF Token |
+| 无刷新令牌 | 过期需重新登录（有意简化） |
 | 知识库检索靠关键词匹配 | 换向量检索（Embedding + 向量库） |
-| 单实例、无并发控制 | 加任务队列（Celery / RQ）处理批量分析 |
-
-面试被问到"这个方案有什么问题"时，主动说出这些，比被追问出来更能体现你真的理解系统边界。
+| 批量分析仍是同步请求 | 加任务队列（Celery / RQ）+ 进度查询 |
+| 单实例部署 | 需要多实例时先解决限流与定时任务去重 |
 
 ---
 

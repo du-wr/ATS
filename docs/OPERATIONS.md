@@ -461,6 +461,8 @@ cd backend
 | 反代 | `nginx/nginx.conf` |
 | 压测 | `loadtest/locustfile.py`、`loadtest/run_loadtest.ps1`、`loadtest/mint_token.py` |
 | 规范 | `backend/ruff.toml` |
-| CI | `.github/workflows/ci.yml`（lint / test / ops-config / build） |
-| CI | `.github/workflows/ci.yml`（ruff / pytest / 镜像构建；远端仓库 https://github.com/du-wr/ATS ，push 即触发） |
+| CI | `.github/workflows/ci.yml`（lint / test / ops-config / build；远端 https://github.com/du-wr/ATS ，push 即触发） |
+| 巡检 | `backend/scripts/db_health_check.ps1`、`backend/logs/db_health_snapshots.csv` |
 | 方案 | `docs/PRODUCTION_PLAN.md` |
+| 验收 | `docs/ACCEPTANCE.md`（含偏差、修复记录与实测证据） |
+| 新人上手 | `README.md`（环境搭建、完整流程、FAQ） |
