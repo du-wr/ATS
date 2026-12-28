@@ -64,7 +64,7 @@
 
 | 项 | 说明 |
 |---|---|
-| E1 CI | 已生成 GitHub Actions 工作流 `.github/workflows/ci.yml`（lint / test / build 三个 job），三个 job 的命令均在本机等价跑通；推送到远端仓库并允许 Actions 后即自动生效（未配置任何 Secret） |
+| E1 CI | **已在远端真实跑通**（2026-12-28，GitHub Actions 首次运行）：ruff 0.2 分钟、pytest 0.7 分钟、镜像构建 4.1 分钟，三个 job 全部 success。仓库 https://github.com/du-wr/ATS ，流水线见 `.github/workflows/ci.yml`，未配置任何 Secret |
 | 告警通知 | 已接入 Alertmanager + 企业微信中转，用本机模拟企业微信端点实测通过（触发/恢复两种消息都收到）；**真实群机器人 webhook 未提供**，填入根 `.env` 的 `WECOM_WEBHOOK_URL` 并重建 alert-relay 即生效（步骤见 `OPERATIONS.md` 5.5） |
 | Sentry | 已加入 `sentry-sdk==2.20.0` 并用模拟 DSN 实测：事件真实送达、手机号/邮箱被掩码；**真实 DSN 未提供**，填入 `backend\.env` 后重建 api 即生效（步骤见 `OPERATIONS.md` 5.6） |
 | 慢查询阈值持久化 | 已运行时调至 1s，重启后回退 10s；持久化需改 `my.ini` 并重启 MySQL（需管理员权限） |

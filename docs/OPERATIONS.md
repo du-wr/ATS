@@ -417,5 +417,5 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 反代 | `nginx/nginx.conf` |
 | 压测 | `loadtest/locustfile.py`、`loadtest/run_loadtest.ps1`、`loadtest/mint_token.py` |
 | 规范 | `backend/ruff.toml` |
-| CI | `.github/workflows/ci.yml`（ruff / pytest / 镜像构建，推送到 GitHub 即生效） |
+| CI | `.github/workflows/ci.yml`（ruff / pytest / 镜像构建；远端仓库 https://github.com/du-wr/ATS ，push 即触发） |
 | 方案 | `docs/PRODUCTION_PLAN.md` |
