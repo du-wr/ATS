@@ -96,3 +96,33 @@
   这是刻意设计：返回 4xx 会让 Alertmanager 反复重试刷屏；
 - 恢复消息有固有延迟：实测告警结束到群里收到约 37 秒 ~ 2 分钟，
   理论上限是 `group_interval`（5 分钟），属 Alertmanager 分组机制的正常表现。
+
+---
+
+## 五、单元测试补充（2026-12-28）
+
+上线时只有 10 条用例（仅覆盖 API 权限与 JWT 认证），本次补齐关键模块的单测，
+用例数 10 → **116**，`pytest tests -q` 与 `ruff check app tests` 均通过，CI 每次推送都会跑。
+
+| 测试文件 | 用例数 | 覆盖内容 |
+|---|---|---|
+| `test_privacy.py` | 9 | 手机号/邮箱掩码规则、多 PII 混排全掩码、空值兜底、幂等性 |
+| `test_upload_guard.py` | 23 | 扩展名归一、文件名清洗、8 类魔数合法头、伪装文件拦截、超限 413、`read_limited` |
+| `test_rate_limit.py` | 8 | 滑动窗口计数、超限 429 与 `Retry-After`、按 key/scope 隔离、`reset_all`、按 IP 限流 |
+| `test_security.py` | 10 | bcrypt 哈希与随机盐、密码校验、token 往返、换密钥/篡改/过期 token 被拒 |
+| `test_extractor.py` | 18 | fenced JSON 解析、坏 JSON 重试与降级、4xx 不重试/5xx 重试、`ResumeProfile` 字段归一化 |
+| `test_ai_service.py` | 16 | Mock 结构、知识库匹配分支、`MOCK_AI_FAILURE` 注入、失败/成功指标、Prompt 脱敏 |
+| `test_middleware.py` | 10 | `X-Request-Id` 生成与透传、安全响应头、访问日志字段、指标路由模板标签 |
+| `test_metrics.py` | 12 | 指标文本格式与命名、计数/直方图递增、`METRICS_ENABLED=false`、multiproc 分支 |
+| `test_api.py` / `test_auth.py` | 10 | （原有）权限拦截、AI 降级兜底、登录/鉴权/限流 |
+
+**补测过程中发现、但本次未修复的问题（按规则不动已上线代码，待排期）**
+
+1. `app/middleware.py` + `main.py` 注册顺序：路由抛未捕获异常时由最外层 `ServerErrorMiddleware`
+   生成响应，**500 响应没有 `X-Request-Id` 也没有安全响应头**，恰恰是最需要 request_id 排障的场景；
+2. `app/services/ai_service.py`：`MOCK_AI_FAILURE=true` 的故障注入在调用前就抛错，
+   不计入 `f2_ai_requests_total{result="failed"}`（仅影响测试钩子，不影响真实失败统计）；
+3. `app/metrics.py`：`PROMETHEUS_MULTIPROC_DIR` 指向不存在的目录时 `render_metrics()` 抛异常，
+   `/metrics` 返回 500（配置错误暴露，影响有限）；
+4. `app/privacy.py`：`mask_pii()` 对非字符串（如 `123`）抛 `TypeError`，未做类型兜底；
+5. `app/upload_guard.py`：限制小于 1MB 时提示文案为「超过 0MB」（生产默认 10MB 不受影响）。

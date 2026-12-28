@@ -399,6 +399,7 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 备份 | 定时任务 + 手动触发 | `Last Result: 0`，日志 7 表校验通过 |
 | 备份 | 恢复演练 | 临时库行数一致 |
 | 回归 | `ruff check app tests` | All checks passed |
+| 回归 | `pytest tests -q` | 116 passed（不连数据库，用临时 SQLite） |
 | 回归 | CI 工作流（推送后） | lint / test / build 三个 job 全绿 |
 
 ---
