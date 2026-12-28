@@ -127,11 +127,13 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-User-Id"],
 )
-# 安全响应头（在 CORS 之后注册，位于更外层，保证预检响应也带上头）
-app.add_middleware(SecurityHeadersMiddleware)
-# 请求上下文与访问日志：最后注册 → 位于最外层，
-# 能覆盖包括 CORS 预检在内的全部请求耗时
+# 请求上下文与访问日志：先注册（位于内层），负责生成 request_id、
+# 记录访问日志，并兜住未捕获异常生成带 request_id 的 500 响应
 app.add_middleware(RequestContextMiddleware)
+# 安全响应头：最后注册 → 位于最外层。
+# 这样上面那个 500 响应也会经过这里补上安全头；
+# 同时 CORS 预检（在更内层由 CORSMiddleware 返回）也能带上安全头
+app.add_middleware(SecurityHeadersMiddleware)
 
 # 注册路由
 app.include_router(auth.router)

@@ -316,7 +316,7 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
  "status":200,"duration_ms":7.9}
 ```
 
-- 用户报障：先要 `X-Request-Id` 响应头，再 `docker compose logs api | Select-String "5461980d8473"`
+- 用户报障：先要 `X-Request-Id` 响应头（**5xx 也带**，未捕获异常会由中间件兜住并写 ERROR 日志），再 `docker compose logs api | Select-String "5461980d8473"`
 - 查错误：`docker compose logs api | Select-String '"level": "ERROR"' | Select-Object -Last 20`
 - 查慢请求：日志里 `duration_ms` 排序；或直接看 Prometheus 的 P95 面板
 - 日志**不含**简历正文、手机号、邮箱（发送给大模型前已脱敏，导出到 Sentry 前二次掩码）

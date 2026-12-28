@@ -15,6 +15,7 @@ import time
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from app.config import IS_PRODUCTION
 from app.logging_config import new_request_id, request_ctx
@@ -72,6 +73,23 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             status_code = response.status_code
             response.headers["X-Request-Id"] = request_id
             return response
+        except Exception:
+            # 未捕获异常原本会冒泡到最外层的 ServerErrorMiddleware，
+            # 由它生成的 500 响应不经过任何自定义中间件，结果是：
+            # 既没有 X-Request-Id，也没有安全响应头 —— 恰恰是最需要
+            # request_id 才能排障的场景。这里就地兜住，返回结构化 500。
+            # 注意：堆栈由 app.access 的 ERROR 日志带出（JSON 里的 exception 字段），
+            # 响应体不回显细节，避免把内部实现暴露给调用方。
+            status_code = 500
+            _access_logger.exception("unhandled_exception")
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "detail": "服务器内部错误，请把响应头 X-Request-Id 提供给管理员",
+                    "request_id": request_id,
+                },
+                headers={"X-Request-Id": request_id},
+            )
         finally:
             # ctx 是可变 dict，ContextVar 存的是引用，直接改内容即可被日志读到
             # user_id 由 deps.get_current_user 在鉴权通过后写入 request.state

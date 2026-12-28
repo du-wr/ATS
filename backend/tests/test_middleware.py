@@ -6,12 +6,13 @@
 3. 安全响应头齐全（X-Content-Type-Options / X-Frame-Options / Referrer-Policy）；
 4. HSTS 只在生产环境加（开发环境是 http，加了会导致本地访问失败）；
 5. 404 等非 2xx 响应同样带上 request_id 与安全头；
-6. 访问日志是单行 JSON，且带 request_id / method / path / status / duration_ms；
-7. 指标按「路由模板」打标签，未匹配路由记为 unmatched。
+6. 未捕获异常返回的 500 响应也带 request_id 与安全头（这是修复前缺失的）；
+7. 访问日志是单行 JSON，且带 request_id / method / path / status / duration_ms；
+8. 指标按「路由模板」打标签，未匹配路由记为 unmatched。
 
 隔离策略：
 这里不导入 app.main（避免建库与启动校验），而是用同样的注册顺序
-（先 SecurityHeaders、后 RequestContext）单独构造一个 ASGI 应用，
+（先 RequestContext、后 SecurityHeaders）单独构造一个 ASGI 应用，
 只验证中间件本身的行为。
 
 运行：
@@ -53,8 +54,14 @@ def _build_app() -> FastAPI:
     def _metrics_probe():
         return {"ok": True}
 
-    test_app.add_middleware(SecurityHeadersMiddleware)
+    @test_app.get("/mw-boom")
+    def _boom():
+        # 故意抛未捕获异常，验证 500 响应是否带 request_id 与安全头
+        raise RuntimeError("中间件测试用的未捕获异常")
+
+    # 与 app/main.py 保持一致：先 RequestContext（内层），后 SecurityHeaders（外层）
     test_app.add_middleware(RequestContextMiddleware)
+    test_app.add_middleware(SecurityHeadersMiddleware)
     return test_app
 
 
@@ -264,3 +271,41 @@ def test_unmatched_route_labeled_as_unmatched(client):
         and 'status="404"' in line
     ]
     assert unmatched_lines, text
+
+
+# ---------------------------------------------------------------------------
+# 四、未捕获异常：500 响应也要带 request_id 与安全头
+# ---------------------------------------------------------------------------
+def test_unhandled_exception_returns_500_with_request_id_and_headers():
+    """路由抛未捕获异常时：500 仍带 X-Request-Id 与三件套安全头
+
+    修复前这个响应由最外层 ServerErrorMiddleware 生成，不经过任何自定义中间件，
+    既没有 request_id 也没有安全头，用户报障时拿不到可用于检索日志的 id。
+    """
+    boom_client = TestClient(_build_app(), raise_server_exceptions=False)
+
+    resp = boom_client.get("/mw-boom")
+
+    assert resp.status_code == 500
+    request_id = resp.headers.get("X-Request-Id")
+    assert request_id and re.fullmatch(r"[0-9a-f]{12}", request_id)
+    # 安全头由外层 SecurityHeadersMiddleware 补上
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+    assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["Referrer-Policy"] == "no-referrer"
+    # 响应体给调用方的提示包含同一个 request_id，且不泄露内部实现
+    body = resp.json()
+    assert body["request_id"] == request_id
+    assert "RuntimeError" not in resp.text
+    assert "中间件测试用的未捕获异常" not in resp.text
+
+
+def test_unhandled_exception_echoes_upstream_request_id():
+    """上游透传的 X-Request-Id 在 500 场景下同样原样回传，便于跨服务串联"""
+    boom_client = TestClient(_build_app(), raise_server_exceptions=False)
+
+    resp = boom_client.get("/mw-boom", headers={"X-Request-Id": "abc123def456"})
+
+    assert resp.status_code == 500
+    assert resp.headers["X-Request-Id"] == "abc123def456"
+    assert resp.json()["request_id"] == "abc123def456"

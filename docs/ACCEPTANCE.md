@@ -118,8 +118,13 @@
 
 **补测过程中发现、但本次未修复的问题（按规则不动已上线代码，待排期）**
 
-1. `app/middleware.py` + `main.py` 注册顺序：路由抛未捕获异常时由最外层 `ServerErrorMiddleware`
-   生成响应，**500 响应没有 `X-Request-Id` 也没有安全响应头**，恰恰是最需要 request_id 排障的场景；
+1. **（2026-12-28 已修复）** 原问题：路由抛未捕获异常时由最外层 `ServerErrorMiddleware`
+   生成响应，500 响应没有 `X-Request-Id` 也没有安全响应头。
+   修复方式：`RequestContextMiddleware` 就地兜住未捕获异常，返回结构化 500
+   （响应体带同一个 request_id，堆栈写入 `app.access` 的 ERROR 日志），
+   并把 `SecurityHeadersMiddleware` 移到最外层，使该 500 也带上安全头。
+   实测：真实应用与运行中的容器内均为 `500 + X-Request-Id + X-Frame-Options: DENY`；
+   用例数 116 → 118（新增 2 条，覆盖自动生成与透传 request_id 两种情况）；
 2. `app/services/ai_service.py`：`MOCK_AI_FAILURE=true` 的故障注入在调用前就抛错，
    不计入 `f2_ai_requests_total{result="failed"}`（仅影响测试钩子，不影响真实失败统计）；
 3. `app/metrics.py`：`PROMETHEUS_MULTIPROC_DIR` 指向不存在的目录时 `render_metrics()` 抛异常，
