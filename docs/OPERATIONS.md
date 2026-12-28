@@ -407,10 +407,47 @@ docker logs f2-mvp-api 2>&1 | Select-String "Sentry"
 | 回归 | `pytest tests -q` | 135 passed（不连数据库，用临时 SQLite） |
 | 回归 | CI 工作流（推送后） | lint / test / ops-config / build 四个 job 全绿 |
 | 运维配置 | `promtool check rules` / `amtool check-config` / `nginx -t` / `docker compose config` | 已在 CI 的 ops-config job 自动执行 |
+| 依赖安全 | `pip_audit -r backend/requirements.txt` | 仅剩 pillow 1 条已知例外（无修复版本，见 11.1） |
+| 覆盖率 | `pytest --cov=app` | 当前 75%，靶子清单见 `ACCEPTANCE.md` 第七节 |
 
 ---
 
-## 十一、文件索引
+## 十一、依赖升级与漏洞扫描
+
+### 11.1 扫描（每次升级依赖后必须做）
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe -m pip install pip-audit pytest-cov   # 一次性，仅本地
+.\venv\Scripts\python.exe -m pip_audit -r requirements.txt      # 有洞时退出码非 0
+```
+
+当前已知例外（2026-12-28）：`pillow 13.0.0` 的 `CVE-2026-137940` 无修复版本。
+影响面仅为「主动调用 ImageMath 整除/取模」，本项目代码不直接使用 PIL，
+该包由 OCR 库引入，判定为可接受风险；上游发版后随 `rapidocr-onnxruntime` 一起升。
+
+### 11.2 升级流程（顺序不能乱）
+
+1. 改 `backend/requirements.txt` 并在注释里写清升级原因与版本下限；
+2. 本地 `pip install -r requirements.txt` → `pytest tests -q` → `ruff check app tests`；
+3. `docker compose build api; docker compose up -d api`，等 healthy；
+4. 冒烟：`/health` 200、`/ready` 200、`/docs` 404、带 token 调 `/api/jobs/` 200；
+5. `pip_audit -r requirements.txt` 复核剩余条目；
+6. 观察 10 分钟：Prometheus 目标 up、日志无 ERROR、`/metrics` 正常。
+
+### 11.3 覆盖率（补测靶子）
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe -m pytest tests -q --cov=app --cov-report=term-missing
+```
+
+当前总覆盖率 75%，主要盲区是 routers（接口级用例）与 `resume_parser`（需样例文件），
+详见 `docs/ACCEPTANCE.md` 第七节。覆盖率用于找盲区，不作为质量评分。
+
+---
+
+## 十二、文件索引
 
 | 用途 | 路径 |
 |---|---|

@@ -1,11 +1,15 @@
-fastapi==0.115.6
+fastapi==0.160.0
 uvicorn==0.34.0
 sqlalchemy==2.0.36
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 httpx==0.28.1
 pydantic==2.10.4
 pydantic-settings==2.7.0
 pytest==9.2.0
+# starlette 是 fastapi 的底层框架，此处显式下限是为安全：
+# 0.41.x 有多个已知漏洞（PYSEC-2026-1941/1942/161/2280/2281/248/249），
+# 修复版本最低为 1.3.1；fastapi 0.160.0 允许 starlette>=0.46.0，故显式抬到 1.3.1+
+starlette>=1.3.1
 # 0.0.32 是最后支持 Python 3.10 的版本；0.0.33+ 要求 >=3.11
 # 容器基础镜像为 3.10，故固定在此版本；功能（multipart 上传解析）不受影响
 python-multipart==0.0.32

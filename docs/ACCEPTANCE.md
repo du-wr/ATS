@@ -185,3 +185,76 @@ MOCK_AI_FAILURE、生产正常配置、开发环境放行），用例数 129 →
 
 > Nginx 检查的两个前置条件不能省：`nginx.conf` 在启动期会解析 `api:8000` 域名、
 > 并读取证书文件，缺任一都会误报失败，所以用 `--add-host` 与临时自签证书规避。
+
+---
+
+## 七、依赖漏洞扫描与测试覆盖率（2026-12-28）
+
+### 7.1 依赖漏洞扫描（pip-audit 2.10.1）
+
+扫描对象：`backend/requirements.txt`（含全部传递依赖），命令
+`python -m pip_audit -r requirements.txt`。
+
+修复前：**17 条漏洞 / 3 个包**
+
+| 包 | 原版本 | 漏洞 | 修复版本 |
+|---|---|---|---|
+| python-dotenv | 1.0.1 | PYSEC-2026-2270 | 1.2.2 |
+| starlette | 0.41.3 | PYSEC-2026-1941/1942/161/2280/2281/248/249 | 1.3.1（最高要求） |
+| pillow | 13.0.0 | CVE-2026-137940 | 无（13.0.0 已是最新） |
+
+处置（`starlette` 由 fastapi 约束，必须先抬 fastapi）：
+
+| 包 | 变更 | 说明 |
+|---|---|---|
+| fastapi | 0.115.6 → **0.160.0** | 0.160.0 仍支持 Python 3.10；更高版本要求 3.11+，本次不动基础镜像 |
+| starlette | 0.41.3 → **>=1.3.1**（容器内实为 1.7.0） | 显式写下限，避免回落到有洞的 0.4x |
+| python-dotenv | 1.0.1 → 1.2.2 | 直接升级 |
+
+修复后复扫：**1 条** —— pillow 13.0.0 `CVE-2026-137940`（GHSA-rr9w-vmjp-9cg9）。
+
+> 判定为可接受风险，理由：该漏洞是 `ImageMath` 整除/取模遇到 `INT32_MIN / -1`
+> 触发硬件异常（拒绝服务），要求应用**主动调用 ImageMath** 并处理特制 TIFF；
+> 本项目代码 0 处直接 `import PIL`，pillow 只是 OCR 库 `rapidocr-onnxruntime` 的传递依赖，
+> OCR 输入来自本地渲染的 PDF 页面或经过扩展名 + 魔数校验的上传文件。
+> pillow 13.0.0 已是最新版本，上游发布修复版本后随 rapidocr 一同升级。
+
+升级后回归（全部实测）：
+
+| 项 | 结果 |
+|---|---|
+| 单元测试（本地 venv，fastapi 0.160.0 / starlette 1.11.2） | **135 passed** |
+| ruff | All checks passed |
+| 镜像重建 + 容器内版本 | fastapi `0.160.0` / starlette `1.7.0` |
+| 容器状态 | api `Up (healthy)` |
+| `/health` `/ready` `/docs` | 200 / 200 / 404（生产关闭文档的规则仍生效） |
+| 带 token 调 `/api/jobs/` | 200，中文与 emoji 正常（`MySQL验收职位😀`） |
+| Prometheus 目标 | `f2-mvp-api=up`、`prometheus=up` |
+
+### 7.2 测试覆盖率（pytest-cov 7.1.0）
+
+命令：`python -m pytest tests -q --cov=app --cov-report=term-missing`
+
+结果：**总覆盖率 75%**（1344 条语句，未覆盖 334 条），135 条用例全通过。
+
+| 模块 | 覆盖率 | 说明 |
+|---|---|---|
+| `config.py` / `logging_config.py` / `middleware.py` / `models.py` / `rate_limit.py` / `schemas.py` / `upload_guard.py` | 100% | 核心纯逻辑与安全相关模块已全覆盖 |
+| `ai_service.py` | 98% | 仅剩 2 行异常兜底分支 |
+| `metrics.py` | 91% | 未覆盖为 multiproc 目录异常的极端分支 |
+| `privacy.py` | 87% | 未覆盖为长文本截断的两个分支 |
+| `deps.py` / `extractor.py` / `security.py` | 85% / 81% / 78% | 权限分支、JSON 修复分支、token 过期分支 |
+| `routers/auth.py` / `screening.py` / `candidates.py` / `jobs.py` | 73% / 67% / 54% / 53% | **主要盲区**：接口级（含数据库）用例尚未补齐 |
+| `database.py` | 64% | 连接池与 SQLite/MySQL 分支 |
+| `main.py` | 47% | Sentry 初始化、生产文档关闭等启动期分支 |
+| `resume_parser.py` | **12%** | PDF/DOCX/OCR 解析几乎未覆盖，需要样例文件才能测 |
+
+结论与下一步（按性价比排序）：
+
+1. 补「接口级测试」：用临时 SQLite + `TestClient` 覆盖 routers 的鉴权、权限、分页、
+   幂等与筛选主流程，可把 routers 从 50~70% 拉到 85%+；
+2. 补 `resume_parser`：仓库已有 51 份样例简历，可对 PDF/DOCX/TXT 三类各测一份，
+   注意 OCR 用例慢且依赖模型文件，建议标记为 slow 并在 CI 中单独 job 跑；
+3. `main.py` 的 Sentry 分支可用 `monkeypatch` 注入假 DSN 覆盖（不联网也能测到初始化路径）。
+
+> 本次只做「量化」，未改业务代码；覆盖率数据是后续补测的靶子，不代表质量评分。
